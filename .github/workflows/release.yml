@@ -75,5 +75,5 @@ jobs:
         run: |
           gh release create $env:TAG bin\KeyBacklightSync.exe bin\KeyBacklightSyncCli.exe SHA256SUMS.txt `
             --target $env:GITHUB_SHA `
-            --title "KeyBacklightSync $env:TAG" `
+            --title "KeyBacklight Sync $env:TAG" `
             --generate-notes
