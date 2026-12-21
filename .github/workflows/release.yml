@@ -20,13 +20,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Build
         shell: cmd
         run: build.cmd
+
+      - name: Self-check
+        shell: cmd
+        run: bin\BacklightSyncCli.exe selfcheck
 
       - name: Compute next version
         id: version
@@ -52,6 +56,16 @@ jobs:
           "skip=false" >> $env:GITHUB_OUTPUT
           Write-Host "Next release tag: v$next"
 
+      - name: Generate checksums
+        if: steps.version.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $lines = foreach ($file in 'bin\BacklightSync.exe', 'bin\BacklightSyncCli.exe') {
+            $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $lines | Set-Content -Encoding ascii SHA256SUMS.txt
+
       - name: Create GitHub release
         if: steps.version.outputs.skip != 'true'
         shell: pwsh
@@ -59,7 +73,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release create $env:TAG bin\BacklightSync.exe bin\BacklightSyncCli.exe `
+          gh release create $env:TAG bin\BacklightSync.exe bin\BacklightSyncCli.exe SHA256SUMS.txt `
             --target $env:GITHUB_SHA `
             --title "BacklightSync $env:TAG" `
             --generate-notes

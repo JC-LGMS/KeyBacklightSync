@@ -232,16 +232,19 @@ build.cmd
 ```
 
 Requirements: Visual Studio 2019 Build Tools (MSVC 14.29 x64, `vcvars64.bat`)
-and Windows SDK 10.0.19041. Outputs in `bin\`: `BacklightSync.exe` (GUI + tray,
-Windows subsystem) and `BacklightSyncCli.exe` (command line, console subsystem).
-Prebuilt binaries are included in `bin\` in the repository. Close the app
-before rebuilding (the running executable is locked).
+or later (automatically located through `vswhere`), Windows SDK 10.0.19041 or
+later; compiled as C++20 (`/std:c++20`). Outputs in `bin\`: `BacklightSync.exe`
+(GUI + tray, Windows subsystem) and `BacklightSyncCli.exe` (command line,
+console subsystem). Prebuilt binaries are included in `bin\` in the repository.
+Close the app before rebuilding (the running executable is locked).
 
 On every push to `main` touching `src/` or `build.cmd`, GitHub Actions
-(`.github/workflows/release.yml`) rebuilds both executables and
-automatically publishes a release with the binaries (patch version incremented
-from the latest `vX.Y.Z` tag); documentation-only pushes do not trigger a
-release. The workflow can also be run manually.
+(`.github/workflows/release.yml`) rebuilds both executables, runs
+`BacklightSyncCli.exe selfcheck` and then automatically publishes a release
+with the binaries and `SHA256SUMS.txt` (patch version incremented from the
+latest `vX.Y.Z` tag); documentation-only or workflow-only pushes do not trigger
+a release. The workflow can also be run manually. `actions/checkout` is pinned
+to an exact commit (SHA) and Dependabot proposes updates weekly.
 
 ## Known limitations
 
@@ -312,6 +315,8 @@ src\Resource.h             import dialog control IDs
 src\BacklightSync.ico      multi-size icon (16 to 256 px)
 assets\appicon.png         1024 px source
 tools\make_icon.py         regenerate appicon.png and the .ico (Pillow)
+.github\workflows\release.yml  build, self-check and automatic release
+.github\dependabot.yml     weekly GitHub Actions updates
 bin\BacklightSync.exe      prebuilt GUI + notification-area executable
 bin\BacklightSyncCli.exe   prebuilt command-line executable
 README.md                  documentation in French (default)

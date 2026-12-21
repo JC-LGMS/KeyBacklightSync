@@ -58,6 +58,29 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 865 DIP par défaut, redimensionnable et
   défilante sur les écrans plus bas.
 
+## 2026-12-21 — Documentation bilingue, releases automatiques et mise à jour de la stack
+
+### Changements
+
+- **Documentation bilingue** : `README.md`, `CHANGELOG.md` et `AGENTS.md` en
+  français par défaut, avec versions anglaises `README.en.md`,
+  `CHANGELOG.en.md`, `AGENTS.en.md` et liens de langue en tête de chaque
+  fichier.
+- **Binaires publiés** : `bin\BacklightSync.exe` et `bin\BacklightSyncCli.exe`
+  suivis dans le dépôt ; chaque release GitHub publie les deux exécutables et
+  `SHA256SUMS.txt`.
+- **Workflow de release** : `.github/workflows/release.yml` déclenché par les
+  pushes sur `main` touchant `src/` ou `build.cmd` (ou manuellement), avec
+  compilation, exécution de `BacklightSyncCli.exe selfcheck` avant publication,
+  version patch incrémentée depuis le dernier tag `vX.Y.Z`, et aucune release
+  si le commit est déjà tagué.
+- **Stack** : compilation en C++20 (`/std:c++20`, appels GDI+
+  `FillRectangle` explicitement typés `INT`), `actions/checkout` épinglé sur
+  `v7.0.1` (SHA `3d3c42e5aac5ba805825da76410c181273ba90b1`), Dependabot
+  hebdomadaire pour les GitHub Actions, détection de Visual Studio via
+  `vswhere` dans `build.cmd`.
+- **Dépôt GitHub** : releases `v1.0.0` et `v1.0.1` publiées, topics ajoutés.
+
 ## 2026-12-21 — Corrections d'audit (import, persistance, CLI, capot, petits écrans)
 
 ### ✅ Erreurs et problèmes corrigés

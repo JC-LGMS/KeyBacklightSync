@@ -2142,8 +2142,10 @@ void DrawSwitch(HDC dc, const RECT& rc, bool on, bool focus) {
     graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
 
     SolidBrush card(GdiColor(g.theme.card));
-    graphics.FillRectangle(&card, rc.left, rc.top, rc.right - rc.left,
-                           rc.bottom - rc.top);
+    graphics.FillRectangle(&card, static_cast<INT>(rc.left),
+                           static_cast<INT>(rc.top),
+                           static_cast<INT>(rc.right - rc.left),
+                           static_cast<INT>(rc.bottom - rc.top));
 
     const int width = rc.right - rc.left;
     const int height = rc.bottom - rc.top;
@@ -2192,8 +2194,10 @@ void DrawSegment(HDC dc, const RECT& rc, const wchar_t* text, bool selected,
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
     graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
     SolidBrush card(GdiColor(g.theme.card));
-    graphics.FillRectangle(&card, rc.left, rc.top, rc.right - rc.left,
-                           rc.bottom - rc.top);
+    graphics.FillRectangle(&card, static_cast<INT>(rc.left),
+                           static_cast<INT>(rc.top),
+                           static_cast<INT>(rc.right - rc.left),
+                           static_cast<INT>(rc.bottom - rc.top));
     if (rc.right <= rc.left || rc.bottom <= rc.top) {
         return;
     }
@@ -2230,8 +2234,10 @@ void DrawStepButton(HDC dc, const RECT& rc, const wchar_t* glyph, bool focus) {
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
     graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
     SolidBrush card(GdiColor(g.theme.card));
-    graphics.FillRectangle(&card, rc.left, rc.top, rc.right - rc.left,
-                           rc.bottom - rc.top);
+    graphics.FillRectangle(&card, static_cast<INT>(rc.left),
+                           static_cast<INT>(rc.top),
+                           static_cast<INT>(rc.right - rc.left),
+                           static_cast<INT>(rc.bottom - rc.top));
     if (rc.right <= rc.left || rc.bottom <= rc.top) {
         return;
     }
@@ -3170,8 +3176,10 @@ void DrawImportCheckRow(HDC dc, const RECT& rc, const wchar_t* text,
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
     graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
     SolidBrush background(GdiColor(g.theme.bg));
-    graphics.FillRectangle(&background, rc.left, rc.top, rc.right - rc.left,
-                           rc.bottom - rc.top);
+    graphics.FillRectangle(&background, static_cast<INT>(rc.left),
+                           static_cast<INT>(rc.top),
+                           static_cast<INT>(rc.right - rc.left),
+                           static_cast<INT>(rc.bottom - rc.top));
     const int box = Px(18);
     const int bx = rc.left + Px(2);
     const int by = rc.top + (rc.bottom - rc.top - box) / 2;
@@ -3227,8 +3235,10 @@ void DrawDialogButton(HDC dc, const RECT& rc, const wchar_t* text,
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
     graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
     SolidBrush background(GdiColor(g.theme.bg));
-    graphics.FillRectangle(&background, rc.left, rc.top, rc.right - rc.left,
-                           rc.bottom - rc.top);
+    graphics.FillRectangle(&background, static_cast<INT>(rc.left),
+                           static_cast<INT>(rc.top),
+                           static_cast<INT>(rc.right - rc.left),
+                           static_cast<INT>(rc.bottom - rc.top));
     GraphicsPath path;
     AddRoundRect(path, static_cast<REAL>(rc.left) + 0.5f,
                  static_cast<REAL>(rc.top) + 0.5f,

@@ -241,19 +241,22 @@ nouveau`), puis :
 build.cmd
 ```
 
-Prérequis : Visual Studio 2019 Build Tools (MSVC 14.29 x64, `vcvars64.bat`) et
-Windows SDK 10.0.19041. Sorties dans `bin\` : `BacklightSync.exe` (interface +
-tray, sous-système Windows) et `BacklightSyncCli.exe` (ligne de commande,
-sous-système console). Les binaires précompilés sont inclus dans `bin\` dans le
-dépôt. Fermer l'application avant de recompiler (l'exécutable en cours est
-verrouillé).
+Prérequis : Visual Studio 2019 Build Tools (MSVC 14.29 x64, `vcvars64.bat`) ou
+version ultérieure (détection automatique par `vswhere`), Windows SDK
+10.0.19041 ou ultérieur ; compilation en C++20 (`/std:c++20`). Sorties dans
+`bin\` : `BacklightSync.exe` (interface + tray, sous-système Windows) et
+`BacklightSyncCli.exe` (ligne de commande, sous-système console). Les binaires
+précompilés sont inclus dans `bin\` dans le dépôt. Fermer l'application avant
+de recompiler (l'exécutable en cours est verrouillé).
 
 À chaque push sur `main` touchant `src/` ou `build.cmd`, GitHub Actions
-(`.github/workflows/release.yml`) recompile les deux exécutables et
-publie automatiquement une release avec les binaires (version patch
-incrémentée à partir du dernier tag `vX.Y.Z`) ; un push qui ne modifie que la
-documentation ne déclenche pas de release. Le workflow peut aussi être lancé
-manuellement.
+(`.github/workflows/release.yml`) recompile les deux exécutables, exécute
+`BacklightSyncCli.exe selfcheck` puis publie automatiquement une release avec
+les binaires et `SHA256SUMS.txt` (version patch incrémentée à partir du dernier
+tag `vX.Y.Z`) ; un push qui ne modifie que la documentation ou le workflow ne
+déclenche pas de release. Le workflow peut aussi être lancé manuellement.
+`actions/checkout` est épinglé à une version précise (SHA) et Dependabot
+propose ses mises à jour chaque semaine.
 
 ## Limites connues
 
@@ -331,6 +334,8 @@ src\Resource.h             identifiants des contrôles du dialogue d'import
 src\BacklightSync.ico      icône multi-tailles (16 à 256 px)
 assets\appicon.png         source 1024 px
 tools\make_icon.py         régénère appicon.png et le .ico (Pillow)
+.github\workflows\release.yml  compilation, selfcheck et release automatique
+.github\dependabot.yml     mises à jour hebdomadaires des GitHub Actions
 bin\BacklightSync.exe      binaire précompilé interface + zone de notification
 bin\BacklightSyncCli.exe   binaire précompilé ligne de commande
 README.md                  documentation en français (par défaut)
