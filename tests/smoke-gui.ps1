@@ -5,6 +5,27 @@ $cli = Join-Path $root 'bin\KeyBacklightSyncCli.exe'
 if (-not (Test-Path $exe) -or -not (Test-Path $cli)) {
     throw 'GUI or CLI executable missing'
 }
+$regPath = 'HKCU:\Software\KeyBacklightSync'
+$hadKey = Test-Path $regPath
+$regBackup = Join-Path ([IO.Path]::GetTempPath()) ("KeyBacklightSync-reg-" + [guid]::NewGuid().ToString('N') + '.reg')
+if ($hadKey) {
+    & reg export 'HKCU\Software\KeyBacklightSync' $regBackup /y | Out-Null
+}
+function Get-RegDword([string]$Name, [int]$Default) {
+    try {
+        return [int](Get-ItemProperty -Path $regPath -Name $Name -ErrorAction Stop).$Name
+    } catch {
+        return $Default
+    }
+}
+function Wait-Until([scriptblock]$Condition, [int]$TimeoutMs = 8000) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
+        if (& $Condition) { return $true }
+        Start-Sleep -Milliseconds 100
+    }
+    return $false
+}
 Add-Type @'
 using System;
 using System.Text;
@@ -39,16 +60,15 @@ public static class GuiSmoke {
         GetWindowTextW(h, sb, 256);
         return sb.ToString();
     }
+    public static bool HasText(IntPtr h, string pattern) {
+        var re = new System.Text.RegularExpressions.Regex(pattern);
+        foreach (var text in Texts(h)) {
+            if (re.IsMatch(text)) return true;
+        }
+        return false;
+    }
 }
 '@
-function Wait-Until([scriptblock]$Condition, [int]$TimeoutMs = 8000) {
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
-        if (& $Condition) { return $true }
-        Start-Sleep -Milliseconds 100
-    }
-    return $false
-}
 $proc = Start-Process -FilePath $exe -ArgumentList '--tray' -WorkingDirectory (Split-Path $exe -Parent) -PassThru
 try {
     $found = Wait-Until {
@@ -56,27 +76,59 @@ try {
     }
     if (-not $found) { throw 'main window not found' }
     $hwnd = [GuiSmoke]::FindWindowW('KeyBacklightSyncWindow', [NullString]::Value)
-    $initialChildren = [GuiSmoke]::Children($hwnd)
-    if ($initialChildren -ne 0) {
-        throw "expected 0 child controls in tray at startup, got $initialChildren"
+    if ([GuiSmoke]::Children($hwnd) -ne 0) {
+        throw "expected 0 child controls in tray at startup, got $([GuiSmoke]::Children($hwnd))"
     }
 
     & $cli open | Out-Null
     $opened = Wait-Until {
-        [GuiSmoke]::IsWindowVisible($hwnd) -and [GuiSmoke]::Children($hwnd) -ge 33
+        [GuiSmoke]::IsWindowVisible($hwnd) -and [GuiSmoke]::Children($hwnd) -ge 34
     }
-    if (-not $opened) { throw 'window did not open with 33 controls' }
+    if (-not $opened) { throw 'window did not open with 34 controls' }
     $title = [GuiSmoke]::Title($hwnd)
     if ($title -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+ ') {
         throw "unexpected title: $title"
     }
-    $texts = [GuiSmoke]::Texts($hwnd)
-    $syncLabel = $texts | Where-Object {
-        $_ -match '^(Suivi écran → clavier|Screen → keyboard sync) \((activé|on)\)$'
-    } | Select-Object -First 1
-    if (-not $syncLabel) {
-        throw "sync control accessible name not refreshed: $($texts | Select-Object -First 3 | Join-String -Separator ' | ')"
+    $syncPattern = '^(Suivi écran → clavier|Screen → keyboard sync) \((activé|on)\)$'
+    if (-not [GuiSmoke]::HasText($hwnd, $syncPattern)) {
+        throw "sync control accessible name not refreshed: $([GuiSmoke]::Texts($hwnd) | Select-Object -First 3 | Join-String -Separator ' | ')"
     }
+
+    # Timer toggle writes HKCU and refreshes the accessible name; toggle back.
+    $initialTimer = Get-RegDword 'TimerEnabled' 1
+    $expectedTimer = 1 - $initialTimer
+    $expectedTimerPattern = if ($expectedTimer -eq 1) {
+        '^(Minuteur d.extinction|Back-off timer) \((activé|on)\)$'
+    } else {
+        '^(Minuteur d.extinction|Back-off timer) \((désactivé|off)\)$'
+    }
+    [GuiSmoke]::PostMessageW($hwnd, 0x0111, [IntPtr]102, [IntPtr]::Zero) | Out-Null
+    $toggled = Wait-Until {
+        (Get-RegDword 'TimerEnabled' 1) -eq $expectedTimer -and
+        [GuiSmoke]::HasText($hwnd, $expectedTimerPattern)
+    }
+    if (-not $toggled) { throw 'timer toggle did not update registry and accessible name' }
+    [GuiSmoke]::PostMessageW($hwnd, 0x0111, [IntPtr]102, [IntPtr]::Zero) | Out-Null
+    $restored = Wait-Until {
+        (Get-RegDword 'TimerEnabled' 1) -eq $initialTimer
+    }
+    if (-not $restored) { throw 'timer toggle did not restore initial value' }
+
+    # CLI write then reset to defaults.
+    & $cli threshold low 30 | Out-Null
+    if ($LASTEXITCODE -ne 0 -or (Get-RegDword 'ThreshLow' 25) -ne 30) {
+        throw 'threshold write failed'
+    }
+    & $cli reset --yes | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'reset command failed' }
+    $defaults = Wait-Until {
+        (Get-RegDword 'ThreshLow' 25) -eq 25 -and
+        (Get-RegDword 'ThreshHigh' 60) -eq 60 -and
+        (Get-RegDword 'TimerEnabled' 1) -eq 1 -and
+        (Get-RegDword 'TimerSeconds' 30) -eq 30 -and
+        (Get-RegDword 'GuiTheme' 0) -eq 0
+    }
+    if (-not $defaults) { throw 'reset did not restore default settings' }
 
     [GuiSmoke]::PostMessageW($hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     $hidden = Wait-Until {
@@ -86,15 +138,11 @@ try {
 
     & $cli open | Out-Null
     $reopened = Wait-Until {
-        [GuiSmoke]::IsWindowVisible($hwnd) -and [GuiSmoke]::Children($hwnd) -ge 33
+        [GuiSmoke]::IsWindowVisible($hwnd) -and [GuiSmoke]::Children($hwnd) -ge 34
     }
-    if (-not $reopened) { throw 'window did not reopen with 33 controls' }
-    $texts = [GuiSmoke]::Texts($hwnd)
-    $syncLabel = $texts | Where-Object {
-        $_ -match '^(Suivi écran → clavier|Screen → keyboard sync) \((activé|on)\)$'
-    } | Select-Object -First 1
-    if (-not $syncLabel) {
-        throw "sync control accessible name not refreshed after reopen: $($texts | Select-Object -First 3 | Join-String -Separator ' | ')"
+    if (-not $reopened) { throw 'window did not reopen with 34 controls' }
+    if (-not [GuiSmoke]::HasText($hwnd, $syncPattern)) {
+        throw "sync control accessible name not refreshed after reopen: $([GuiSmoke]::Texts($hwnd) | Select-Object -First 3 | Join-String -Separator ' | ')"
     }
 
     [GuiSmoke]::PostMessageW($hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
@@ -110,4 +158,10 @@ try {
     if (-not $proc.HasExited) {
         try { $proc.Kill() } catch {}
     }
+    if ($hadKey) {
+        & reg import $regBackup | Out-Null
+    } elseif (Test-Path $regPath) {
+        Remove-Item $regPath -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Remove-Item $regBackup -Force -ErrorAction SilentlyContinue
 }

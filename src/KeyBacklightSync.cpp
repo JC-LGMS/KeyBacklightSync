@@ -23,6 +23,7 @@ using std::min;
 
 #include "KeyBacklightSyncVersion.h"
 #include "Resource.h"
+#include "UpdateCheck.h"
 
 #include <cerrno>
 #include <cstdarg>
@@ -100,8 +101,17 @@ constexpr int kBrightPresets[kBrightPresetCount] = {25, 50, 75, 100};
 
 // Dimensions en unités 96 DPI (zone cliente).
 constexpr int kClientWidth = 460;
-constexpr int kClientHeight = 942;
-constexpr int kContentHeight = 937;
+constexpr int kClientHeight = 1076;
+constexpr int kContentHeight = 1071;
+
+enum class DiagError : DWORD {
+    None = 0,
+    ScreenWrite = 1,
+    ScreenUnavailable = 2,
+    ConfigWrite = 3,
+    KeyboardHook = 4,
+};
+DiagError g_lastError = DiagError::None;
 
 // Identifiants des contrôles.
 constexpr int kIdSync = 101;
@@ -127,7 +137,8 @@ constexpr int kIdLangAuto = 130;
 constexpr int kIdLangFr = 131;
 constexpr int kIdLangEn = 132;
 constexpr int kIdAbout = 133;
-constexpr int kIdMax = 134;
+constexpr int kIdReset = 134;
+constexpr int kIdMax = 135;
 
 // Identifiants du menu de la zone de notification.
 constexpr UINT kMenuOpen = 1;
@@ -282,6 +293,43 @@ bool WriteDword(const wchar_t* name, DWORD value) {
                            &value, sizeof(value)) == ERROR_SUCCESS;
 }
 
+const wchar_t* DiagErrorLabel(DiagError error) {
+    switch (error) {
+    case DiagError::ScreenWrite:
+        return T(L"écriture luminosité (WMI)",
+                 L"brightness write (WMI)");
+    case DiagError::ScreenUnavailable:
+        return T(L"luminosité indisponible (WMI)",
+                 L"brightness unavailable (WMI)");
+    case DiagError::ConfigWrite:
+        return T(L"écriture configuration (HKCU)",
+                 L"configuration write (HKCU)");
+    case DiagError::KeyboardHook:
+        return T(L"hook clavier refusé", L"keyboard hook refused");
+    default:
+        return T(L"aucune", L"none");
+    }
+}
+
+DiagError LoadDiagError() {
+    return static_cast<DiagError>(
+        ClampInt(static_cast<int>(ReadDword(L"LastError", 0)), 0, 4));
+}
+
+void SetDiagError(DiagError error) {
+    if (g_lastError == error) {
+        return;
+    }
+    g_lastError = error;
+    WriteDword(L"LastError", static_cast<DWORD>(error));
+}
+
+void ClearDiagError(DiagError error) {
+    if (g_lastError == error) {
+        SetDiagError(DiagError::None);
+    }
+}
+
 // Sérialise les modifications de configuration entre processus (GUI + CLI).
 struct ConfigLock {
     HANDLE handle = nullptr;
@@ -372,6 +420,44 @@ bool SaveConfig(const Config& c) {
             return false;
         }
     }
+    return true;
+}
+
+bool ResetAllSettings(std::wstring& error) {
+    ConfigLock lock;
+    error = T(L"Impossible d'enregistrer la configuration.",
+              L"Cannot save configuration.");
+    if (!lock.acquired()) {
+        return false;
+    }
+    const Config oldCfg = LoadConfig();
+    const int oldTheme =
+        ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
+    const int oldLang =
+        ClampInt(static_cast<int>(ReadDword(L"Language", 0)), 0, 2);
+    const DWORD oldLastError = ReadDword(L"LastError", 0);
+    Config defaults;
+    NormalizeConfig(defaults);
+    if (!SaveConfig(defaults)) {
+        return false;
+    }
+    if (!WriteDword(L"GuiTheme", 0)) {
+        SaveConfig(oldCfg);
+        return false;
+    }
+    if (!WriteDword(L"Language", 0)) {
+        SaveConfig(oldCfg);
+        WriteDword(L"GuiTheme", static_cast<DWORD>(oldTheme));
+        return false;
+    }
+    if (!WriteDword(L"LastError", 0)) {
+        SaveConfig(oldCfg);
+        WriteDword(L"GuiTheme", static_cast<DWORD>(oldTheme));
+        WriteDword(L"Language", static_cast<DWORD>(oldLang));
+        WriteDword(L"LastError", oldLastError);
+        return false;
+    }
+    error.clear();
     return true;
 }
 
@@ -907,6 +993,7 @@ bool ApplyImportSelection(const ImportPreview& preview,
                           std::wstring& error) {
     ConfigLock lock;
     if (!lock.acquired()) {
+        SetDiagError(DiagError::ConfigWrite);
         error = T(L"Impossible d'enregistrer la configuration.",
                   L"Cannot save configuration.");
         return false;
@@ -925,10 +1012,12 @@ bool ApplyImportSelection(const ImportPreview& preview,
     error = T(L"Impossible d'enregistrer la configuration.",
               L"Cannot save configuration.");
     if (!SaveConfig(cfg)) {
+        SetDiagError(DiagError::ConfigWrite);
         return false;
     }
     if (themeSelected && !WriteDword(L"GuiTheme", static_cast<DWORD>(theme))) {
         SaveConfig(oldCfg);
+        SetDiagError(DiagError::ConfigWrite);
         return false;
     }
     if (langSelected && !WriteDword(L"Language", static_cast<DWORD>(lang))) {
@@ -936,8 +1025,10 @@ bool ApplyImportSelection(const ImportPreview& preview,
         if (themeSelected) {
             WriteDword(L"GuiTheme", static_cast<DWORD>(oldTheme));
         }
+        SetDiagError(DiagError::ConfigWrite);
         return false;
     }
+    ClearDiagError(DiagError::ConfigWrite);
     error.clear();
     return true;
 }
@@ -1035,20 +1126,22 @@ struct UiState {
     int kbdAvailable = 0, screenValid = 0, screenBrightness = 0;
     int appliedLevel = 0, idleOff = 0, lidOpen = 0, lidKnown = 0;
     int langMode = 0, english = 0, keyboardHook = 0;
+    int wmiState = 0, lastError = 0;
     bool operator==(const UiState& o) const {
         return std::tie(syncEnabled, levelLow, levelMid, levelHigh, threshLow,
                         threshHigh, timerEnabled, timerSeconds, mouseActivity,
                         manualLevel, autostartWanted, themeMode, dark, accent,
                         kbdAvailable, screenValid, screenBrightness,
                         appliedLevel, idleOff, lidOpen, lidKnown, langMode,
-                        english, keyboardHook) ==
+                        english, keyboardHook, wmiState, lastError) ==
                std::tie(o.syncEnabled, o.levelLow, o.levelMid, o.levelHigh,
                         o.threshLow, o.threshHigh, o.timerEnabled,
                         o.timerSeconds, o.mouseActivity, o.manualLevel,
                         o.autostartWanted, o.themeMode, o.dark, o.accent,
                         o.kbdAvailable, o.screenValid, o.screenBrightness,
                         o.appliedLevel, o.idleOff, o.lidOpen, o.lidKnown,
-                        o.langMode, o.english, o.keyboardHook);
+                        o.langMode, o.english, o.keyboardHook, o.wmiState,
+                        o.lastError);
     }
 };
 
@@ -1108,7 +1201,9 @@ void ScheduleNextTimer();
 void ReloadFromRegistry();
 void EnsureGuiCreated();
 void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
-                       const wchar_t* title = nullptr);
+                       const wchar_t* title = nullptr,
+                       bool showProjectLink = false,
+                       bool showUpdateCheck = false);
 
 int Px(int value) {
     return MulDiv(value, g.dpi, 96);
@@ -1288,6 +1383,8 @@ public:
     bool eventHealthy() const {
         return subscribed_ && eventFailed_ == 0;
     }
+
+    bool ready() const { return services_ != nullptr; }
 
     // Récupère la dernière luminosité reçue par événement (-1 si aucune).
     bool TakeEventBrightness(int& value) {
@@ -1533,6 +1630,22 @@ private:
 };
 
 ScreenBrightness g_wmi;
+
+std::wstring BuildDiagnosticText() {
+    std::wstring text;
+    if (g_wmi.eventHealthy()) {
+        text += T(L"WMI événements", L"WMI events");
+    } else if (g_wmi.ready()) {
+        text += T(L"WMI repli 1 s", L"WMI 1 s fallback");
+    } else {
+        text += T(L"WMI indisponible", L"WMI unavailable");
+    }
+    text += L" · EnergyDrv ";
+    text += g.engine.kbdAvailable ? L"OK" : T(L"indisponible", L"unavailable");
+    text += T(L" · Erreur : ", L" · Error: ");
+    text += DiagErrorLabel(g_lastError);
+    return text;
+}
 
 // ---------------------------------------------------------------------------
 // Rétroéclairage clavier (Lenovo EnergyDrv)
@@ -1850,6 +1963,11 @@ void UpdateHooks() {
             WH_KEYBOARD_LL, LowLevelKeyboardProc,
             reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(g.window, GWLP_HINSTANCE)),
             0);
+        if (g.keyboardHook) {
+            ClearDiagError(DiagError::KeyboardHook);
+        } else {
+            SetDiagError(DiagError::KeyboardHook);
+        }
     } else if (!wantKeyboard && g.keyboardHook) {
         UnhookWindowsHookEx(g.keyboardHook);
         g.keyboardHook = nullptr;
@@ -1992,8 +2110,10 @@ bool PersistFields(
         }
     }
     if (ok) {
+        ClearDiagError(DiagError::ConfigWrite);
         return true;
     }
+    SetDiagError(DiagError::ConfigWrite);
     ShowError(T(L"Impossible d'enregistrer la configuration.",
                 L"Cannot save configuration."));
     g.cfg = LoadConfig();
@@ -2106,8 +2226,10 @@ void ShowMainWindow() {
 void SetScreenBrightness(int target) {
     if (target < 0 || target > 100 || !g.engine.screenValid) {
         if (!g.engine.screenValid) {
+            SetDiagError(DiagError::ScreenUnavailable);
             ShowError(T(L"Luminosité de l'écran indisponible (WMI).",
                         L"Screen brightness unavailable (WMI)."));
+            Refresh();
         }
         return;
     }
@@ -2127,9 +2249,15 @@ void ApplyPendingBrightness() {
         return;
     }
     if (!g_wmi.Write(target)) {
+        SetDiagError(DiagError::ScreenWrite);
         ShowError(T(L"Impossible de régler la luminosité de l'écran.",
                     L"Cannot set screen brightness."));
+        Refresh();
         return;
+    }
+    if (g_lastError == DiagError::ScreenWrite ||
+        g_lastError == DiagError::ScreenUnavailable) {
+        SetDiagError(DiagError::None);
     }
     g.engine.screenBrightness = target;
     int readBack = -1;
@@ -2189,7 +2317,8 @@ void OnMenuCommand(UINT cmd) {
     if (cmd == kMenuAbout) {
         ShowThemedMessage(g.window, BuildAboutText(), false,
                           T(L"À propos de KeyBacklight Sync",
-                            L"About KeyBacklight Sync"));
+                            L"About KeyBacklight Sync"),
+                          true, true);
         return;
     }
     if (cmd == kMenuExit) {
@@ -2441,6 +2570,8 @@ struct LayoutRects {
     RECT cardLang{};
     RECT cardParams{};
     RECT cardState{};
+    RECT cardDiag{};
+    RECT cardReset{};
     RECT cardAbout{};
     RECT control[kIdMax]{};
 };
@@ -2474,6 +2605,8 @@ LayoutRects ComputeLayout(int width, int height) {
     placeCard(l.cardLang, Px(62));
     placeCard(l.cardParams, Px(72));
     placeCard(l.cardState, Px(100));
+    placeCard(l.cardDiag, Px(62));
+    placeCard(l.cardReset, Px(62));
     placeCard(l.cardAbout, Px(72));
 
     const int switchW = Px(48);
@@ -2576,6 +2709,13 @@ LayoutRects ComputeLayout(int width, int height) {
     l.control[kIdImport] = {pLeft + pBtnW + pGap, pY,
                             pLeft + pBtnW + pGap + pBtnW, pY + pBtnH};
 
+    // Carte « Réinitialiser ».
+    const int rBtnW = Px(130);
+    const int rBtnH = Px(28);
+    const int rLeft = l.cardReset.right - Px(10) - rBtnW;
+    const int rY = l.cardReset.top + (Px(62) - rBtnH) / 2;
+    l.control[kIdReset] = {rLeft, rY, rLeft + rBtnW, rY + rBtnH};
+
     // Carte « À propos ».
     const int aBtnW = Px(100);
     const int aBtnH = Px(28);
@@ -2620,6 +2760,8 @@ void PaintWindow(HWND hwnd) {
         DrawCard(graphics, L.cardLang);
         DrawCard(graphics, L.cardParams);
         DrawCard(graphics, L.cardState);
+        DrawCard(graphics, L.cardDiag);
+        DrawCard(graphics, L.cardReset);
         DrawCard(graphics, L.cardAbout);
     }
 
@@ -2929,6 +3071,36 @@ void PaintWindow(HWND hwnd) {
         }
     }
 
+    // ---- Carte Diagnostic ----
+    {
+        const int diagL = L.cardDiag.left + Px(10);
+        const int titleRight = L.cardDiag.right - Px(10);
+        r = {diagL, L.cardDiag.top + Px(10), titleRight,
+             L.cardDiag.top + Px(34)};
+        DrawLabel(mem, T(L"Diagnostic", L"Diagnostics"), r,
+                  g.fontCardTitle, g.theme.text, leftEllipsis);
+        r = {diagL, L.cardDiag.top + Px(34), titleRight,
+             L.cardDiag.top + Px(54)};
+        DrawLabel(mem, BuildDiagnosticText(), r, g.fontSmall, g.theme.muted,
+                  leftEllipsis);
+    }
+
+    // ---- Carte Réinitialiser ----
+    {
+        const int resetL = L.cardReset.left + Px(10);
+        const int titleRight = L.control[kIdReset].left - Px(8);
+        r = {resetL, L.cardReset.top + Px(10), titleRight,
+             L.cardReset.top + Px(34)};
+        DrawLabel(mem, T(L"Réinitialiser", L"Reset"), r, g.fontCardTitle,
+                  g.theme.text, leftEllipsis);
+        r = {resetL, L.cardReset.top + Px(34), titleRight,
+             L.cardReset.top + Px(54)};
+        DrawLabel(mem,
+                  T(L"Remettre tous les réglages aux valeurs par défaut.",
+                    L"Restore all settings to defaults."),
+                  r, g.fontSmall, g.theme.muted, leftEllipsis);
+    }
+
     // ---- Carte À propos ----
     {
         const int aboutL = L.cardAbout.left + Px(10);
@@ -2984,6 +3156,8 @@ UiState MakeUiState() {
     s.langMode = g_langMode;
     s.english = g_english ? 1 : 0;
     s.keyboardHook = g.keyboardHook ? 1 : 0;
+    s.wmiState = g_wmi.eventHealthy() ? 2 : (g_wmi.ready() ? 1 : 0);
+    s.lastError = static_cast<int>(g_lastError);
     return s;
 }
 
@@ -3108,6 +3282,8 @@ void Refresh(bool forceGui) {
                        T(L"Exporter les paramètres", L"Export settings"));
         setControlName(kIdImport,
                        T(L"Importer les paramètres", L"Import settings"));
+        setControlName(kIdReset, T(L"Réinitialiser les paramètres",
+                                   L"Reset settings"));
         setControlName(kIdAbout, T(L"À propos de KeyBacklight Sync",
                                    L"About KeyBacklight Sync"));
         wchar_t title[128];
@@ -3244,6 +3420,7 @@ void CreateControls(HWND hwnd) {
         {kIdLangAuto, T(L"Langue auto", L"Language auto")},
         {kIdLangFr, T(L"Langue française", L"French language")},
         {kIdLangEn, T(L"Langue anglaise", L"English language")},
+        {kIdReset, L"Réinitialiser…"},
         {kIdAbout, L"À propos…"},
     };
     for (const Def& def : defs) {
@@ -3789,8 +3966,13 @@ constexpr wchar_t kMessageWindowClass[] = L"KeyBacklightSyncMessageWindow";
 
 struct ThemedMessageContext {
     std::wstring message;
+    std::wstring updateResult;
     bool error = false;
+    bool showProjectLink = false;
+    bool showUpdateCheck = false;
     RECT okRect{};
+    RECT linkRect{};
+    RECT updateRect{};
 };
 
 void PaintThemedMessage(HWND hwnd, ThemedMessageContext& ctx) {
@@ -3834,15 +4016,30 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         ctx = reinterpret_cast<ThemedMessageContext*>(cs->lpCreateParams);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA,
                           reinterpret_cast<LONG_PTR>(ctx));
-        HWND ok = CreateWindowExW(
-            0, L"BUTTON", L"OK",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, ctx->okRect.left,
-            ctx->okRect.top, ctx->okRect.right - ctx->okRect.left,
-            ctx->okRect.bottom - ctx->okRect.top, hwnd,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDOK)),
-            cs->hInstance, nullptr);
-        if (ok) {
-            SetWindowSubclass(ok, ButtonSubclassProc, 1, 0);
+        auto makeButton = [&](int id, const wchar_t* text,
+                              const RECT& rc) -> HWND {
+            HWND button = CreateWindowExW(
+                0, L"BUTTON", text,
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, rc.left,
+                rc.top, rc.right - rc.left, rc.bottom - rc.top, hwnd,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                cs->hInstance, nullptr);
+            if (button) {
+                SetWindowSubclass(button, ButtonSubclassProc, 1, 0);
+            }
+            return button;
+        };
+        makeButton(IDOK, L"OK", ctx->okRect);
+        if (ctx->showProjectLink) {
+            makeButton(IDC_OPEN_PROJECT,
+                       T(L"Page du projet", L"Project page"),
+                       ctx->linkRect);
+        }
+        if (ctx->showUpdateCheck) {
+            makeButton(IDC_CHECK_UPDATE,
+                       T(L"Vérifier les mises à jour",
+                         L"Check for updates"),
+                       ctx->updateRect);
         }
         return 0;
     }
@@ -3855,18 +4052,67 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         return 0;
     case WM_DRAWITEM: {
         auto* item = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
-        if (ctx && item->CtlID == IDOK) {
-            DrawDialogButton(item->hDC, item->rcItem, L"OK", true,
-                             (item->itemState & ODS_FOCUS) != 0);
+        if (!ctx) {
+            return FALSE;
+        }
+        const bool focus = (item->itemState & ODS_FOCUS) != 0;
+        if (item->CtlID == IDOK) {
+            DrawDialogButton(item->hDC, item->rcItem, L"OK", true, focus);
+            return TRUE;
+        }
+        if (item->CtlID == IDC_OPEN_PROJECT) {
+            DrawDialogButton(item->hDC, item->rcItem,
+                             T(L"Page du projet", L"Project page"), false,
+                             focus);
+            return TRUE;
+        }
+        if (item->CtlID == IDC_CHECK_UPDATE) {
+            DrawDialogButton(item->hDC, item->rcItem,
+                             T(L"Vérifier les mises à jour",
+                               L"Check for updates"),
+                             false, focus);
             return TRUE;
         }
         return FALSE;
     }
-    case WM_COMMAND:
-        if (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL) {
+    case WM_COMMAND: {
+        if (!ctx) {
+            return 0;
+        }
+        const int id = LOWORD(wParam);
+        if (id == IDOK || id == IDCANCEL) {
+            DestroyWindow(hwnd);
+        } else if (id == IDC_OPEN_PROJECT) {
+            ShellExecuteW(nullptr, L"open",
+                          L"https://github.com/JC-LGMS/KeyBacklightSync",
+                          nullptr, nullptr, SW_SHOWNORMAL);
+        } else if (id == IDC_CHECK_UPDATE) {
+            HCURSOR oldCursor = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+            std::wstring latest;
+            std::wstring updateError;
+            const bool ok = CheckForUpdate(latest, updateError);
+            SetCursor(oldCursor);
+            if (!ok) {
+                ctx->updateResult =
+                    T(L"Impossible de vérifier les mises à jour : ",
+                      L"Cannot check for updates: ") +
+                    updateError;
+            } else if (IsNewerVersion(latest, kAppVersion)) {
+                ctx->updateResult =
+                    std::wstring(T(L"Nouvelle version disponible : ",
+                                   L"Update available: ")) +
+                    latest + T(L" (actuelle : ", L" (current: ") +
+                    kAppVersion + L")";
+            } else {
+                ctx->updateResult =
+                    std::wstring(T(L"Vous utilisez déjà la dernière version (",
+                                   L"You are already using the latest version (")) +
+                    kAppVersion + L").";
+            }
             DestroyWindow(hwnd);
         }
         return 0;
+    }
     case WM_KEYDOWN:
         if (wParam == VK_ESCAPE || wParam == VK_RETURN) {
             DestroyWindow(hwnd);
@@ -3964,7 +4210,8 @@ void RunModalPopup(HWND popup, HWND owner) {
 // Message modal dessiné avec le thème courant (remplace MessageBox pour
 // l'export / l'import).
 void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
-                       const wchar_t* title) {
+                       const wchar_t* title, bool showProjectLink,
+                       bool showUpdateCheck) {
     HINSTANCE inst = reinterpret_cast<HINSTANCE>(
         GetWindowLongPtrW(owner, GWLP_HINSTANCE));
     static bool classRegistered = false;
@@ -3999,13 +4246,28 @@ void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
         }
     }
     const int buttonW = Px(90);
+    const int actionW = Px(176);
     const int buttonH = Px(30);
-    const int clientH = margin + textH + Px(16) + buttonH + margin;
+    const int buttonGap = Px(8);
+    const int buttonY = margin + textH + Px(16);
+    const int clientH = buttonY + buttonH + margin;
     ThemedMessageContext ctx;
     ctx.message = message;
     ctx.error = error;
-    ctx.okRect = {clientW - margin - buttonW, margin + textH + Px(16),
-                  clientW - margin, margin + textH + Px(16) + buttonH};
+    ctx.showProjectLink = showProjectLink;
+    ctx.showUpdateCheck = showUpdateCheck;
+    ctx.okRect = {clientW - margin - buttonW, buttonY, clientW - margin,
+                  buttonY + buttonH};
+    int actionRight = ctx.okRect.left - buttonGap;
+    if (showProjectLink) {
+        ctx.linkRect = {actionRight - actionW, buttonY, actionRight,
+                        buttonY + buttonH};
+        actionRight = ctx.linkRect.left - buttonGap;
+    }
+    if (showUpdateCheck) {
+        ctx.updateRect = {actionRight - actionW, buttonY, actionRight,
+                          buttonY + buttonH};
+    }
     const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
     const DWORD exStyle = WS_EX_DLGMODALFRAME;
     int x = 0, y = 0, outerW = 0, outerH = 0;
@@ -4023,6 +4285,10 @@ void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
         return;
     }
     RunModalPopup(popup, owner);
+    if (!ctx.updateResult.empty()) {
+        ShowThemedMessage(owner, ctx.updateResult, false,
+                          T(L"Mise à jour", L"Update"));
+    }
 }
 
 // Fenêtre modale d'aperçu d'import, dessinée avec le thème courant (sombre ou
@@ -4239,10 +4505,24 @@ void OnCommand(int id, int code) {
         OnExportClicked();
     } else if (id == kIdImport) {
         OnImportClicked();
+    } else if (id == kIdReset) {
+        if (MessageBoxW(g.window,
+                        T(L"Rétablir tous les paramètres par défaut ?",
+                          L"Restore all settings to defaults?"),
+                        L"KeyBacklight Sync",
+                        MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2) == IDYES) {
+            std::wstring error;
+            if (!ResetAllSettings(error)) {
+                ShowError(error.c_str());
+            } else {
+                ReloadFromRegistry();
+            }
+        }
     } else if (id == kIdAbout) {
         ShowThemedMessage(g.window, BuildAboutText(), false,
                           T(L"À propos de KeyBacklight Sync",
-                            L"About KeyBacklight Sync"));
+                            L"About KeyBacklight Sync"),
+                          true, true);
     }
     Refresh();
     ScheduleNextTimer();
@@ -4254,6 +4534,7 @@ void ReloadFromRegistry() {
     const Config old = g.cfg;
     g.cfg = LoadConfig();
     g.cfg.autostartWanted = RunEntryExists();
+    g_lastError = LoadDiagError();
     LoadLanguageFromRegistry();
     const int oldTheme = g.themeMode;
     g.themeMode =
@@ -4507,10 +4788,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                          focus, g.fontSegment);
             return TRUE;
         }
-        if (id == kIdExport || id == kIdImport || id == kIdAbout) {
+        if (id == kIdExport || id == kIdImport || id == kIdReset ||
+            id == kIdAbout) {
             const wchar_t* label =
                 id == kIdExport   ? T(L"Exporter…", L"Export…")
                 : id == kIdImport ? T(L"Importer…", L"Import…")
+                : id == kIdReset  ? T(L"Réinitialiser…", L"Reset…")
                                   : T(L"À propos…", L"About…");
             DrawSegment(item->hDC, item->rcItem, label, false, focus,
                         g.fontSegment);
@@ -4867,6 +5150,12 @@ int RunSelfCheck() {
     SelfCheck(wcsstr(BuildAboutText().c_str(), kAppVersion) != nullptr,
               T(L"page À propos : version présente",
                 L"About text: version present"));
+    SelfCheck(IsNewerVersion(L"1.0.10", L"1.0.9") &&
+                  IsNewerVersion(L"1.1.0", L"1.0.9") &&
+                  !IsNewerVersion(L"1.0.9", L"1.0.9") &&
+                  !IsNewerVersion(L"1.0.2", L"1.0.3"),
+              T(L"comparaison de versions sémantique",
+                L"semantic version comparison"));
 
     const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     int screen = -1;
@@ -4990,6 +5279,8 @@ void CliPrintUsage(DWORD stdId) {
             L"  autostart on|off                Start the app with Windows\n"
             L"  version                         Show version\n"
             L"  about                           Show application information\n"
+            L"  reset [--yes|-y]                Restore all settings to defaults\n"
+            L"  update-check                    Check for a newer published version\n"
             L"  export <file.ini>               Export settings to a file\n"
             L"  import <file.ini> [options]     Preview, choose, then import settings\n"
             L"      --dry-run | --preview       Show the preview only (no write)\n"
@@ -5022,6 +5313,8 @@ void CliPrintUsage(DWORD stdId) {
         L"  autostart on|off                Démarrage de l'application avec Windows\n"
         L"  version                         Affiche le numéro de version\n"
         L"  about                           Affiche les informations sur l'application\n"
+        L"  reset [--yes|-y]                Rétablit tous les paramètres par défaut\n"
+        L"  update-check                    Vérifie si une nouvelle version est publiée\n"
         L"  export <fichier.ini>            Exporte les paramètres vers un fichier\n"
         L"  import <fichier.ini> [options]  Affiche l'aperçu, fait choisir puis importe\n"
         L"      --dry-run | --preview       Affiche l'aperçu seulement (aucune écriture)\n"
@@ -5209,6 +5502,15 @@ void CliPrintStatus(CliEnv& env) {
         CliPrint(T(L"Clavier interne : indisponible (EnergyDrv)\n",
                    L"Internal keyboard: unavailable (EnergyDrv)\n"));
     }
+    CliPrint(T(L"Diagnostic WMI : %ls\n", L"WMI diagnostics: %ls\n"),
+             env.wmi.ready() ? T(L"disponible (lecture)",
+                                 L"available (read)")
+                             : T(L"indisponible", L"unavailable"));
+    CliPrint(T(L"Diagnostic EnergyDrv : %ls\n",
+               L"EnergyDrv diagnostics: %ls\n"),
+             kbdOk ? L"OK" : T(L"indisponible", L"unavailable"));
+    CliPrint(T(L"Dernière erreur : %ls\n", L"Last error: %ls\n"),
+             DiagErrorLabel(LoadDiagError()));
     const Config cfg = LoadConfig();
     CliPrint(T(L"Suivi écran → clavier : %ls\n",
                L"Screen → keyboard sync: %ls\n"),
@@ -5270,6 +5572,69 @@ int CliMain(int argc, wchar_t** argv) {
     }
     if (_wcsicmp(argv[1], L"selfcheck") == 0) {
         return RunSelfCheck();
+    }
+    if (_wcsicmp(argv[1], L"update-check") == 0) {
+        std::wstring latest;
+        std::wstring updateError;
+        if (!CheckForUpdate(latest, updateError)) {
+            CliError(T(L"Impossible de vérifier les mises à jour : %ls\n",
+                       L"Cannot check for updates: %ls\n"),
+                     updateError.c_str());
+            return 1;
+        }
+        if (IsNewerVersion(latest, kAppVersion)) {
+            CliPrint(T(L"Nouvelle version disponible : %ls (actuelle : %ls)\n",
+                       L"Update available: %ls (current: %ls)\n"),
+                     latest.c_str(), kAppVersion);
+        } else {
+            CliPrint(T(L"Dernière version : %ls (à jour)\n",
+                       L"Latest version: %ls (up to date)\n"),
+                     kAppVersion);
+        }
+        return 0;
+    }
+    if (_wcsicmp(argv[1], L"reset") == 0) {
+        bool assumeYes = false;
+        for (int i = 2; i < argc; ++i) {
+            if (_wcsicmp(argv[i], L"--yes") == 0 ||
+                _wcsicmp(argv[i], L"-y") == 0) {
+                assumeYes = true;
+            } else {
+                CliError(T(L"Option inconnue : %ls\n",
+                           L"Unknown option: %ls\n"),
+                         argv[i]);
+                return 1;
+            }
+        }
+        if (!assumeYes) {
+            CliPrint(T(L"Rétablir tous les paramètres par défaut ? [o/N] : ",
+                       L"Restore all settings to defaults? [y/N]: "));
+            std::wstring answer;
+            if (!CliReadLine(answer)) {
+                CliError(T(L"\nAucune entrée : réinitialisation annulée.\n",
+                           L"\nNo input: reset cancelled.\n"));
+                return 1;
+            }
+            answer = TrimText(answer);
+            if (_wcsicmp(answer.c_str(), L"o") != 0 &&
+                _wcsicmp(answer.c_str(), L"oui") != 0 &&
+                _wcsicmp(answer.c_str(), L"y") != 0 &&
+                _wcsicmp(answer.c_str(), L"yes") != 0) {
+                CliPrint(T(L"\nRéinitialisation annulée.\n",
+                           L"\nReset cancelled.\n"));
+                return 0;
+            }
+        }
+        std::wstring resetError;
+        if (!ResetAllSettings(resetError)) {
+            CliError(L"%ls\n", resetError.c_str());
+            return 1;
+        }
+        LoadLanguageFromRegistry();
+        CliWriteConfigAndApply(LoadConfig());
+        CliPrint(T(L"Paramètres réinitialisés aux valeurs par défaut.\n",
+                   L"Settings reset to defaults.\n"));
+        return 0;
     }
     auto needArgs = [&](int count) {
         if (argc < 2 + count) {
@@ -5947,6 +6312,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 
     g.cfg = LoadConfig();
     g.cfg.autostartWanted = RunEntryExists();
+    g_lastError = LoadDiagError();
     g.themeMode = ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
 
     ComputeTheme();
