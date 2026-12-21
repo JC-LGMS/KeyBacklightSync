@@ -248,6 +248,13 @@ sous-système console). Les binaires précompilés sont inclus dans `bin\` dans 
 dépôt. Fermer l'application avant de recompiler (l'exécutable en cours est
 verrouillé).
 
+À chaque push sur `main` touchant `src/`, `build.cmd` ou le workflow, GitHub
+Actions (`.github/workflows/release.yml`) recompile les deux exécutables et
+publie automatiquement une release avec les binaires (version patch
+incrémentée à partir du dernier tag `vX.Y.Z`) ; un push qui ne modifie que la
+documentation ne déclenche pas de release. Le workflow peut aussi être lancé
+manuellement.
+
 ## Limites connues
 
 - Le clavier n'a que 3 états discrets : la correspondance se fait par seuils.
