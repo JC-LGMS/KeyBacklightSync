@@ -177,10 +177,11 @@ nouveau`), puis :
   est retentée toutes les 5 s ; l'enregistrement de l'entrée brute souris est
   également retenté s'il échoue.
 - **Création paresseuse de l'interface** : en démarrage `--tray`, la fenêtre
-  cachée ne crée ni brosse, ni polices, ni les 32 contrôles enfant ; ils ne
+  cachée ne crée ni brosse, ni polices, ni les 33 contrôles enfant ; ils ne
   sont construits qu'à la première ouverture de la fenêtre (`EnsureGuiCreated`),
-  ce qui réduit le processeur, la mémoire résidente et les objets GDI/USER du
-  mode résident silencieux.
+  puis détruits à la fermeture vers le tray (`DestroyGui`). Fenêtre cachée,
+  `Refresh` ne met à jour que l’infobulle ; les noms accessibles et le titre ne
+  sont reconstruits que lorsque la langue ou les interrupteurs changent.
 - **Capot / écran interne** : notification d'alimentation
   `GUID_LIDSWITCH_STATE_CHANGE` (`RegisterPowerSettingNotification`, message
   `WM_POWERBROADCAST` `PBT_POWERSETTINGCHANGE`, donnée `0` = fermé, `1` =
@@ -288,10 +289,10 @@ chaque semaine.
   processeur de Windows (~15,6 ms) : « 0 ms sur 45 s » signifie « moins d'un
   quantum sur 45 s ».
 - Mémoire en mode tray : tant que la fenêtre n'a jamais été ouverte, les
-  contrôles n'existent pas (working set ~0,4 Mo au départ, ~1,2 Mo après
-  45 s) ; après une première ouverture puis un masquage (X), ils restent
-  alloués et le working set est ramené par `SetProcessWorkingSetSize` autour
-  de 1,6 Mo (mémoire privée ~3,5 Mo).
+  contrôles n'existent pas ; après fermeture (X), les contrôles, polices et la
+  brosse sont détruits (`DestroyGui`) et le working set est trimé par
+  `SetProcessWorkingSetSize`. Ils sont recréés à la réouverture de la fenêtre ;
+  seuls les petits tampons de l’infobulle et l’état courant restent alloués.
 - Si le processus est tué brutalement pendant que le minuteur a éteint le
   clavier, le rétroéclairage peut rester éteint : relancer l'application ou
   appuyer sur `Fn + Espace`.

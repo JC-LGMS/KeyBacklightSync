@@ -58,6 +58,25 @@ All dates are in YYYY-MM-DD format.
   `EN` mode); main window 942 DIP by default, resizable and
   scrollable on shorter screens.
 
+## 2026-12-22 — Interface and memory optimizations (version 1.0.2)
+
+### Optimizations
+
+- **Hidden window**: `Refresh` now only updates the tooltip (and tray icon if
+  needed) when the window is not visible; `WM_SHOWWINDOW` forces a full refresh
+  when shown again.
+- **Decoupled accessible names**: the 33 control names and title are rebuilt
+  only when language or switch states change (`NamesState`), not on every
+  brightness change; child controls are invalidated only when their drawing
+  changes, otherwise only the window is repainted.
+- **Fewer allocations**: window title formatted into a stack buffer, tooltip
+  built in reused strings (`g.trayTip`/`g.lastTrayTip`) and
+  `Shell_NotifyIcon(NIM_MODIFY)` skipped when the text did not change.
+- **Tray memory**: on close (X), `DestroyGui` destroys controls, fonts and
+  brush, then resident pages are trimmed; the interface is recreated on reopen
+  (`EnsureGuiCreated`). `WM_DPICHANGED` only recreates fonts when the interface
+  exists.
+
 ## 2026-12-22 — Version number and About page
 
 ### Additions

@@ -145,13 +145,11 @@ const wchar_t* T(const wchar_t* fr, const wchar_t* en) {
     return g_english ? en : fr;
 }
 
-std::wstring BuildWindowTitle() {
-    wchar_t buffer[128];
-    _snwprintf_s(buffer, _TRUNCATE,
+void FormatWindowTitle(wchar_t* buffer, size_t count) {
+    _snwprintf_s(buffer, count, _TRUNCATE,
                  T(L"KeyBacklight Sync %ls — rétroéclairage du clavier",
                    L"KeyBacklight Sync %ls — keyboard backlight"),
                  kAppVersion);
-    return buffer;
 }
 
 std::wstring BuildAboutText() {
@@ -1020,6 +1018,17 @@ struct UiState {
     }
 };
 
+struct NamesState {
+    int syncEnabled = 0, timerEnabled = 0, mouseActivity = 0;
+    int autostartWanted = 0, english = 0;
+    bool operator==(const NamesState& o) const {
+        return std::tie(syncEnabled, timerEnabled, mouseActivity,
+                        autostartWanted, english) ==
+               std::tie(o.syncEnabled, o.timerEnabled, o.mouseActivity,
+                        o.autostartWanted, o.english);
+    }
+};
+
 struct App {
     HWND window = nullptr;
     HWND controls[kIdMax] = {};
@@ -1047,6 +1056,11 @@ struct App {
     int pendingBrightness = -1;
     UiState lastState;
     bool hasLastState = false;
+    NamesState lastNamesState;
+    bool hasNamesState = false;
+    std::wstring trayTip;
+    std::wstring lastTrayTip;
+    bool trayTipSent = false;
     ULONGLONG lastThemeCheckMs = 0;
     ULONGLONG lastLidPollMs = 0;
     ULONGLONG lastWmiSubscribeRetryMs = 0;
@@ -1949,20 +1963,25 @@ bool PersistField(const wchar_t* name, DWORD value) {
 // ---------------------------------------------------------------------------
 // Icône de zone de notification et menu
 // ---------------------------------------------------------------------------
-std::wstring BuildTrayTip() {
-    std::wstring tip = L"KeyBacklight Sync — ";
+void BuildTrayTip(std::wstring& tip) {
+    tip.clear();
+    tip.reserve(128);
+    tip = L"KeyBacklight Sync — ";
     if (!g.engine.kbdAvailable) {
         tip += T(L"clavier indisponible", L"keyboard unavailable");
-        return tip;
+        return;
     }
     if (g.engine.lidKnown && !g.engine.lidOpen) {
         tip += T(L"gestion suspendue (écran interne fermé)",
                  L"management suspended (internal screen closed)");
-        return tip;
+        return;
     }
     tip += T(L"écran ", L"screen ");
     if (g.engine.screenValid) {
-        tip += std::to_wstring(g.engine.screenBrightness) + L" %";
+        wchar_t value[16];
+        _snwprintf_s(value, _TRUNCATE, L"%d %%",
+                     g.engine.screenBrightness);
+        tip += value;
     } else {
         tip += L"?";
     }
@@ -1975,7 +1994,6 @@ std::wstring BuildTrayTip() {
     if (g.engine.idleOff) {
         tip += T(L" (minuteur)", L" (timer)");
     }
-    return tip;
 }
 
 void EnsureTrayIcon() {
@@ -1997,12 +2015,21 @@ void EnsureTrayIcon() {
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     nid.uCallbackMessage = kTrayCallback;
     nid.hIcon = g.trayIcon;
-    wcsncpy_s(nid.szTip, BuildTrayTip().c_str(), _TRUNCATE);
+    BuildTrayTip(g.trayTip);
+    wcsncpy_s(nid.szTip, g.trayTip.c_str(), _TRUNCATE);
     g.trayAdded = Shell_NotifyIconW(NIM_ADD, &nid) != FALSE;
+    if (g.trayAdded) {
+        g.lastTrayTip = g.trayTip;
+        g.trayTipSent = true;
+    }
 }
 
 void UpdateTrayTip() {
     if (!g.trayAdded || !g.window) {
+        return;
+    }
+    BuildTrayTip(g.trayTip);
+    if (g.trayTipSent && g.lastTrayTip == g.trayTip) {
         return;
     }
     NOTIFYICONDATAW nid{};
@@ -2010,8 +2037,11 @@ void UpdateTrayTip() {
     nid.hWnd = g.window;
     nid.uID = kTrayIconId;
     nid.uFlags = NIF_TIP;
-    wcsncpy_s(nid.szTip, BuildTrayTip().c_str(), _TRUNCATE);
-    Shell_NotifyIconW(NIM_MODIFY, &nid);
+    wcsncpy_s(nid.szTip, g.trayTip.c_str(), _TRUNCATE);
+    if (Shell_NotifyIconW(NIM_MODIFY, &nid)) {
+        g.lastTrayTip = g.trayTip;
+        g.trayTipSent = true;
+    }
 }
 
 void ShowMainWindow() {
@@ -2924,6 +2954,16 @@ void InvalidateAllControls() {
     }
 }
 
+NamesState MakeNamesState() {
+    NamesState s;
+    s.syncEnabled = g.cfg.syncEnabled ? 1 : 0;
+    s.timerEnabled = g.cfg.timerEnabled ? 1 : 0;
+    s.mouseActivity = g.cfg.mouseActivity ? 1 : 0;
+    s.autostartWanted = g.cfg.autostartWanted ? 1 : 0;
+    s.english = g_english ? 1 : 0;
+    return s;
+}
+
 void Refresh() {
     if (!g.window) {
         return;
@@ -2933,88 +2973,121 @@ void Refresh() {
     if (g.hasLastState && state == g.lastState) {
         return;
     }
+    const UiState previous = g.lastState;
+    const bool firstState = !g.hasLastState;
     g.hasLastState = true;
     g.lastState = state;
 
-    auto setControlName = [](int id, const std::wstring& name) {
-        HWND ctl = g.controls[id];
-        if (!ctl) {
-            return;
-        }
-        wchar_t old[200];
-        if (GetWindowTextW(ctl, old, 200) == 0 || name != old) {
-            SetWindowTextW(ctl, name.c_str());
-        }
-    };
-    auto setSwitchName = [&](int id, const wchar_t* fr, const wchar_t* en,
-                             bool on) {
-        std::wstring name = T(fr, en);
-        name += on ? T(L" (activé)", L" (on)")
-                   : T(L" (désactivé)", L" (off)");
-        setControlName(id, name);
-    };
-    setSwitchName(kIdSync, L"Suivi écran → clavier",
-                  L"Screen → keyboard sync", g.cfg.syncEnabled);
-    setSwitchName(kIdTimer, L"Minuteur d'extinction", L"Back-off timer",
-                  g.cfg.timerEnabled);
-    setSwitchName(kIdMouseActivity, L"La souris compte comme activité",
-                  L"Mouse counts as activity", g.cfg.mouseActivity);
-    setSwitchName(kIdAutostart, L"Démarrer avec Windows",
-                  L"Start with Windows", g.cfg.autostartWanted);
-    setControlName(kIdThemeAuto, T(L"Thème auto", L"Theme auto"));
-    setControlName(kIdThemeLight, T(L"Thème clair", L"Theme light"));
-    setControlName(kIdThemeDark, T(L"Thème sombre", L"Theme dark"));
-    setControlName(kIdLangAuto, T(L"Langue auto", L"Language auto"));
-    setControlName(kIdLangFr, T(L"Langue française", L"French language"));
-    setControlName(kIdLangEn, T(L"Langue anglaise", L"English language"));
-    setControlName(kIdBrightDec, T(L"Diminuer la luminosité de l'écran",
-                                   L"Decrease screen brightness"));
-    setControlName(kIdBrightInc, T(L"Augmenter la luminosité de l'écran",
-                                   L"Increase screen brightness"));
-    setControlName(kIdT1Dec, T(L"Diminuer le seuil bas",
-                               L"Decrease low threshold"));
-    setControlName(kIdT1Inc, T(L"Augmenter le seuil bas",
-                               L"Increase low threshold"));
-    setControlName(kIdT2Dec, T(L"Diminuer le seuil haut",
-                               L"Decrease high threshold"));
-    setControlName(kIdT2Inc, T(L"Augmenter le seuil haut",
-                               L"Increase high threshold"));
-    setControlName(kIdDelayDec, T(L"Diminuer le délai d'inactivité",
-                                  L"Decrease inactivity delay"));
-    setControlName(kIdDelayInc, T(L"Augmenter le délai d'inactivité",
-                                  L"Increase inactivity delay"));
-    setControlName(kIdManualBase,
-                   T(L"Clavier éteint (mode manuel)",
-                     L"Keyboard off (manual mode)"));
-    setControlName(kIdManualBase + 1,
-                   T(L"Niveau 1 (mode manuel)", L"Level 1 (manual mode)"));
-    setControlName(kIdManualBase + 2,
-                   T(L"Niveau 2 (mode manuel)", L"Level 2 (manual mode)"));
-    const wchar_t* rowNamesFr[3] = {L"Écran bas", L"Écran moyen",
-                                    L"Écran haut"};
-    const wchar_t* rowNamesEn[3] = {L"Low screen", L"Middle screen",
-                                    L"High screen"};
-    const wchar_t* lvlNamesFr[3] = {L"éteint", L"niveau 1", L"niveau 2"};
-    const wchar_t* lvlNamesEn[3] = {L"off", L"level 1", L"level 2"};
-    for (int row = 0; row < 3; ++row) {
-        for (int level = 0; level < 3; ++level) {
-            std::wstring name = T(rowNamesFr[row], rowNamesEn[row]);
-            name += L" : ";
-            name += T(lvlNamesFr[level], lvlNamesEn[level]);
-            setControlName(kIdMapBase + row * 3 + level, name);
-        }
-    }
-    setControlName(kIdExport,
-                   T(L"Exporter les paramètres", L"Export settings"));
-    setControlName(kIdImport,
-                   T(L"Importer les paramètres", L"Import settings"));
-    setControlName(kIdAbout, T(L"À propos de KeyBacklight Sync",
-                               L"About KeyBacklight Sync"));
-    SetWindowTextW(g.window, BuildWindowTitle().c_str());
-
     EnsureTrayIcon();
     UpdateTrayTip();
-    InvalidateAllControls();
+
+    // Fenêtre cachée ou interface non créée : pas de travail GDI/USER.
+    if (!g.guiCreated || !IsWindowVisible(g.window)) {
+        return;
+    }
+
+    // Les noms accessibles et le titre ne dépendent ni de la luminosité ni des
+    // valeurs numériques : ne les reconstruire que lorsque nécessaire.
+    const NamesState names = MakeNamesState();
+    const bool namesChanged = !g.hasNamesState || !(names == g.lastNamesState);
+    if (namesChanged) {
+        auto setControlName = [](int id, const std::wstring& name) {
+            HWND ctl = g.controls[id];
+            if (!ctl) {
+                return;
+            }
+            wchar_t old[200];
+            if (GetWindowTextW(ctl, old, 200) == 0 || name != old) {
+                SetWindowTextW(ctl, name.c_str());
+            }
+        };
+        auto setSwitchName = [&](int id, const wchar_t* fr,
+                                 const wchar_t* en, bool on) {
+            std::wstring name = T(fr, en);
+            name += on ? T(L" (activé)", L" (on)")
+                       : T(L" (désactivé)", L" (off)");
+            setControlName(id, name);
+        };
+        setSwitchName(kIdSync, L"Suivi écran → clavier",
+                      L"Screen → keyboard sync", g.cfg.syncEnabled);
+        setSwitchName(kIdTimer, L"Minuteur d'extinction", L"Back-off timer",
+                      g.cfg.timerEnabled);
+        setSwitchName(kIdMouseActivity, L"La souris compte comme activité",
+                      L"Mouse counts as activity", g.cfg.mouseActivity);
+        setSwitchName(kIdAutostart, L"Démarrer avec Windows",
+                      L"Start with Windows", g.cfg.autostartWanted);
+        setControlName(kIdThemeAuto, T(L"Thème auto", L"Theme auto"));
+        setControlName(kIdThemeLight, T(L"Thème clair", L"Theme light"));
+        setControlName(kIdThemeDark, T(L"Thème sombre", L"Theme dark"));
+        setControlName(kIdLangAuto, T(L"Langue auto", L"Language auto"));
+        setControlName(kIdLangFr, T(L"Langue française", L"French language"));
+        setControlName(kIdLangEn, T(L"Langue anglaise", L"English language"));
+        setControlName(kIdBrightDec, T(L"Diminuer la luminosité de l'écran",
+                                       L"Decrease screen brightness"));
+        setControlName(kIdBrightInc, T(L"Augmenter la luminosité de l'écran",
+                                       L"Increase screen brightness"));
+        setControlName(kIdT1Dec, T(L"Diminuer le seuil bas",
+                                   L"Decrease low threshold"));
+        setControlName(kIdT1Inc, T(L"Augmenter le seuil bas",
+                                   L"Increase low threshold"));
+        setControlName(kIdT2Dec, T(L"Diminuer le seuil haut",
+                                   L"Decrease high threshold"));
+        setControlName(kIdT2Inc, T(L"Augmenter le seuil haut",
+                                   L"Increase high threshold"));
+        setControlName(kIdDelayDec, T(L"Diminuer le délai d'inactivité",
+                                      L"Decrease inactivity delay"));
+        setControlName(kIdDelayInc, T(L"Augmenter le délai d'inactivité",
+                                      L"Increase inactivity delay"));
+        setControlName(kIdManualBase,
+                       T(L"Clavier éteint (mode manuel)",
+                         L"Keyboard off (manual mode)"));
+        setControlName(kIdManualBase + 1,
+                       T(L"Niveau 1 (mode manuel)", L"Level 1 (manual mode)"));
+        setControlName(kIdManualBase + 2,
+                       T(L"Niveau 2 (mode manuel)", L"Level 2 (manual mode)"));
+        const wchar_t* rowNamesFr[3] = {L"Écran bas", L"Écran moyen",
+                                        L"Écran haut"};
+        const wchar_t* rowNamesEn[3] = {L"Low screen", L"Middle screen",
+                                        L"High screen"};
+        const wchar_t* lvlNamesFr[3] = {L"éteint", L"niveau 1", L"niveau 2"};
+        const wchar_t* lvlNamesEn[3] = {L"off", L"level 1", L"level 2"};
+        for (int row = 0; row < 3; ++row) {
+            for (int level = 0; level < 3; ++level) {
+                std::wstring name = T(rowNamesFr[row], rowNamesEn[row]);
+                name += L" : ";
+                name += T(lvlNamesFr[level], lvlNamesEn[level]);
+                setControlName(kIdMapBase + row * 3 + level, name);
+            }
+        }
+        setControlName(kIdExport,
+                       T(L"Exporter les paramètres", L"Export settings"));
+        setControlName(kIdImport,
+                       T(L"Importer les paramètres", L"Import settings"));
+        setControlName(kIdAbout, T(L"À propos de KeyBacklight Sync",
+                                   L"About KeyBacklight Sync"));
+        wchar_t title[128];
+        FormatWindowTitle(title, _countof(title));
+        SetWindowTextW(g.window, title);
+        g.lastNamesState = names;
+        g.hasNamesState = true;
+    }
+    const bool controlsChanged =
+        firstState || namesChanged ||
+        previous.levelLow != state.levelLow ||
+        previous.levelMid != state.levelMid ||
+        previous.levelHigh != state.levelHigh ||
+        previous.manualLevel != state.manualLevel ||
+        previous.syncEnabled != state.syncEnabled ||
+        previous.timerEnabled != state.timerEnabled ||
+        previous.mouseActivity != state.mouseActivity ||
+        previous.autostartWanted != state.autostartWanted ||
+        previous.themeMode != state.themeMode || previous.dark != state.dark ||
+        previous.accent != state.accent || previous.langMode != state.langMode;
+    if (controlsChanged) {
+        InvalidateAllControls();
+    } else {
+        InvalidateRect(g.window, nullptr, FALSE);
+    }
 }
 
 void RefreshTheme() {
@@ -3223,7 +3296,30 @@ void EnsureGuiCreated() {
     UpdateScrollBar(g.window, client.bottom);
     Layout(client.right, client.bottom);
     g.hasLastState = false;
+    g.hasNamesState = false;
     Refresh();
+}
+
+// Libère polices, brosse et contrôles enfant quand la fenêtre passe en tray.
+void DestroyGui() {
+    if (!g.window) {
+        return;
+    }
+    for (int id = 0; id < kIdMax; ++id) {
+        if (g.controls[id]) {
+            DestroyWindow(g.controls[id]);
+            g.controls[id] = nullptr;
+        }
+    }
+    DeleteAppFonts();
+    if (g.cardBrush) {
+        DeleteObject(g.cardBrush);
+        g.cardBrush = nullptr;
+    }
+    g.guiCreated = false;
+    g.hasLastState = false;
+    g.hasNamesState = false;
+    g.scrollY = 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -4232,6 +4328,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_PAINT:
         PaintWindow(hwnd);
         return 0;
+    case WM_SHOWWINDOW:
+        if (wParam && g.guiCreated) {
+            g.hasLastState = false;
+            Refresh();
+        }
+        return 0;
     case WM_SIZE:
         if (wParam != SIZE_MINIMIZED) {
             RECT client;
@@ -4284,7 +4386,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         const int newDpi = HIWORD(wParam);
         if (newDpi > 0 && newDpi != g.dpi) {
             g.dpi = newDpi;
-            RecreateAppFonts();
+            if (g.guiCreated) {
+                RecreateAppFonts();
+            }
         }
         const RECT* suggested = reinterpret_cast<const RECT*>(lParam);
         SetWindowPos(hwnd, nullptr, suggested->left, suggested->top,
@@ -4460,7 +4564,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         if (!g.quitting) {
             // Fermer la fenêtre laisse l'application dans la zone de notification.
             ShowWindow(hwnd, SW_HIDE);
-            // Libère les pages résidentes inutiles tant que la fenêtre est en tray.
+            // Libère contrôles, polices, brosse et pages résidentes en tray.
+            DestroyGui();
             SetProcessWorkingSetSize(GetCurrentProcess(),
                                      static_cast<SIZE_T>(-1),
                                      static_cast<SIZE_T>(-1));
@@ -5909,9 +6014,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         windowY = y;
     }
 
+    wchar_t windowTitle[128];
+    FormatWindowTitle(windowTitle, _countof(windowTitle));
     HWND hwnd = CreateWindowExW(
-        exStyle, kWindowClass, BuildWindowTitle().c_str(), style, windowX,
-        windowY, outerW, outerH, nullptr, nullptr, instance, nullptr);
+        exStyle, kWindowClass, windowTitle, style, windowX, windowY, outerW,
+        outerH, nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
         g_wmi.Shutdown();
         if (SUCCEEDED(comHr)) {

@@ -58,6 +58,25 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 942 DIP par défaut, redimensionnable et
   défilante sur les écrans plus bas.
 
+## 2026-12-22 — Optimisations interface et mémoire (version 1.0.2)
+
+### Optimisations
+
+- **Fenêtre cachée** : `Refresh` ne fait plus que mettre à jour l’infobulle
+  (et l’icône tray si besoin) quand la fenêtre n’est pas visible ; `WM_SHOWWINDOW`
+  force un rafraîchissement complet à l’affichage.
+- **Noms accessibles découplés** : les 33 noms de contrôles et le titre ne sont
+  reconstruits que lorsque la langue ou les interrupteurs changent
+  (`NamesState`), plus à chaque variation de luminosité ; les enfants ne sont
+  réinvalidés que si leur dessin change, sinon seule la fenêtre est repeinte.
+- **Moins d’allocations** : titre formaté dans un tampon de pile, infobulle
+  construite dans des chaînes réutilisées (`g.trayTip`/`g.lastTrayTip`) et
+  `Shell_NotifyIcon(NIM_MODIFY)` évité quand le texte n’a pas changé.
+- **Mémoire en tray** : à la fermeture (X), `DestroyGui` détruit les contrôles,
+  polices et la brosse puis les pages résidentes sont trimées ; l’interface est
+  recréée à la réouverture (`EnsureGuiCreated`). `WM_DPICHANGED` ne recrée les
+  polices que si l’interface est créée.
+
 ## 2026-12-22 — Numéro de version et page À propos
 
 ### Ajouts

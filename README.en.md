@@ -172,9 +172,10 @@ then:
   installation is retried every 5 s; raw mouse input registration is also
   retried if it fails.
 - **Lazy interface creation**: when started with `--tray`, the hidden window
-  creates no brush, fonts or 32 child controls; they are only built when the
-  window is first opened (`EnsureGuiCreated`), which reduces CPU, resident
-  memory and GDI/USER objects while running silently in the notification area.
+  creates no brush, fonts or 33 child controls; they are only built when the
+  window is first opened (`EnsureGuiCreated`) and destroyed when closing to the
+  tray (`DestroyGui`). While hidden, `Refresh` only updates the tooltip;
+  accessible names and title are rebuilt only when language or switches change.
 - **Lid / internal screen**: power notification
   `GUID_LIDSWITCH_STATE_CHANGE` (`RegisterPowerSettingNotification`,
   `WM_POWERBROADCAST` `PBT_POWERSETTINGCHANGE` message, data `0` = closed,
@@ -275,10 +276,10 @@ commit (SHA) and Dependabot proposes updates weekly.
 - Low CPU measurements are limited by the Windows process time counter quantum
   (~15.6 ms): “0 ms over 45 s” means “less than one quantum over 45 s”.
 - Memory in tray mode: as long as the window has never been opened, the
-  controls do not exist (working set ~0.4 MB at start, ~1.2 MB after 45 s);
-  after a first open then hiding (X), they remain allocated and the working set
-  is trimmed by `SetProcessWorkingSetSize` to around 1.6 MB (private memory
-  ~3.5 MB).
+  controls do not exist; after closing (X), controls, fonts and the brush are
+  destroyed (`DestroyGui`) and the working set is trimmed by
+  `SetProcessWorkingSetSize`. They are recreated when the window is reopened;
+  only small tooltip buffers and current state remain allocated.
 - If the process is killed abruptly while the timer has turned the keyboard
   off, the backlight may remain off: restart the app or press `Fn + Space`.
 - Multilingual: only French and English are available; `Auto` in English
