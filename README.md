@@ -1,4 +1,4 @@
-# BacklightSync
+# KeyBacklight Sync
 
 Français | [English](README.en.md)
 
@@ -35,7 +35,7 @@ sont pas pilotés par `EnergyDrv`).
   clavier) ; à la réouverture, le niveau correspondant aux réglages courants
   est appliqué à nouveau. L'état du capot est indiqué dans l'interface (carte
   État : `Capot` / `Clavier : Suspendu`, sous-titre du suivi) et par
-  `BacklightSyncCli.exe status`.
+  `KeyBacklightSyncCli.exe status`.
 - **Icône de zone de notification** : clic gauche = ouvrir la fenêtre ; clic
   droit = menu (Ouvrir, Suivi écran → clavier, Minuteur d'extinction,
   Luminosité de l'écran 25/50/75/100 %, Rétroéclairage du clavier
@@ -45,11 +45,11 @@ sont pas pilotés par `EnergyDrv`).
   (une deuxième exécution rouvre la fenêtre existante).
 - **Multilingue français / anglais** : segment `Auto` / `FR` / `EN` dans la
   carte **Langue** (`Language` dans HKCU), commande
-  `BacklightSyncCli.exe language auto|fr|en`, clé `Language` incluse dans
+  `KeyBacklightSyncCli.exe language auto|fr|en`, clé `Language` incluse dans
   l'export/import. `Auto` suit la langue d'affichage de Windows. Le changement
   est appliqué à chaud à la fenêtre, à l'icône de notification, aux dialogues
   d'export/import et à la sortie de la CLI.
-- **Tout est accessible en ligne de commande** via `BacklightSyncCli.exe`
+- **Tout est accessible en ligne de commande** via `KeyBacklightSyncCli.exe`
   (console) : état, ouverture/fermeture, activation, seuils, plages, niveaux,
   luminosité écran, thème, langue, démarrage avec Windows, export/import,
   auto-contrôle.
@@ -64,9 +64,9 @@ sont pas pilotés par `EnergyDrv`).
 ```powershell
 cd bin
 
-.\BacklightSync.exe              # interface graphique + icône de notification
-.\BacklightSync.exe --tray       # démarre directement en zone de notification
-.\BacklightSync.exe --selfcheck  # auto-contrôle (logique + sonde matérielle en lecture seule)
+.\KeyBacklightSync.exe              # interface graphique + icône de notification
+.\KeyBacklightSync.exe --tray       # démarre directement en zone de notification
+.\KeyBacklightSync.exe --selfcheck  # auto-contrôle (logique + sonde matérielle en lecture seule)
 ```
 
 Choisir un niveau dans « Rétroéclairage du clavier » du menu tray bascule en
@@ -83,37 +83,37 @@ couleur d'accentuation, comme la fenêtre principale ; la hauteur de la fenêtre
 s'adapte au nombre de paramètres présents, et cocher aucune case affiche un
 avertissement intégré à la fenêtre.
 
-### Ligne de commande (`BacklightSyncCli.exe`)
+### Ligne de commande (`KeyBacklightSyncCli.exe`)
 
 ```powershell
 cd bin
 
-.\BacklightSyncCli.exe status
-.\BacklightSyncCli.exe start                     # démarre en zone de notification
-.\BacklightSyncCli.exe open                      # ouvre la fenêtre (ou démarre l'application)
-.\BacklightSyncCli.exe quit
+.\KeyBacklightSyncCli.exe status
+.\KeyBacklightSyncCli.exe start                     # démarre en zone de notification
+.\KeyBacklightSyncCli.exe open                      # ouvre la fenêtre (ou démarre l'application)
+.\KeyBacklightSyncCli.exe quit
 
-.\BacklightSyncCli.exe sync on|off               # suivi écran → clavier
-.\BacklightSyncCli.exe mouse on|off              # la souris compte comme activité
-.\BacklightSyncCli.exe timer on|off              # minuteur d'extinction
-.\BacklightSyncCli.exe delay 15                  # délai d'inactivité (5 à 600 s, pas de 5)
-.\BacklightSyncCli.exe threshold low 30          # seuil bas ou haut (0 à 100 %, pas de 5)
-.\BacklightSyncCli.exe threshold high 60
-.\BacklightSyncCli.exe map low|mid|high 0|1|2    # niveau clavier de chaque plage
-.\BacklightSyncCli.exe level 2                   # niveau manuel (désactive le suivi, comme le menu tray)
-.\BacklightSyncCli.exe brightness                # lit la luminosité de l'écran interne
-.\BacklightSyncCli.exe brightness 45             # règle en valeur absolue (0 à 100)
-.\BacklightSyncCli.exe brightness +5             # ou en relatif (+N / -N)
-.\BacklightSyncCli.exe theme auto|light|dark     # thème de l'interface
-.\BacklightSyncCli.exe language auto|fr|en       # langue (auto = langue de Windows)
-.\BacklightSyncCli.exe autostart on|off          # démarrage avec Windows
-.\BacklightSyncCli.exe export C:\chemin\BacklightSync.ini
-.\BacklightSyncCli.exe import C:\chemin\BacklightSync.ini --dry-run   # aperçu seul
-.\BacklightSyncCli.exe import C:\chemin\BacklightSync.ini             # aperçu, choix, confirmation
-.\BacklightSyncCli.exe import C:\chemin\BacklightSync.ini --all --yes
-.\BacklightSyncCli.exe import C:\chemin\BacklightSync.ini --only TimerSeconds,ThreshHigh --yes
-.\BacklightSyncCli.exe selfcheck
-.\BacklightSyncCli.exe help
+.\KeyBacklightSyncCli.exe sync on|off               # suivi écran → clavier
+.\KeyBacklightSyncCli.exe mouse on|off              # la souris compte comme activité
+.\KeyBacklightSyncCli.exe timer on|off              # minuteur d'extinction
+.\KeyBacklightSyncCli.exe delay 15                  # délai d'inactivité (5 à 600 s, pas de 5)
+.\KeyBacklightSyncCli.exe threshold low 30          # seuil bas ou haut (0 à 100 %, pas de 5)
+.\KeyBacklightSyncCli.exe threshold high 60
+.\KeyBacklightSyncCli.exe map low|mid|high 0|1|2    # niveau clavier de chaque plage
+.\KeyBacklightSyncCli.exe level 2                   # niveau manuel (désactive le suivi, comme le menu tray)
+.\KeyBacklightSyncCli.exe brightness                # lit la luminosité de l'écran interne
+.\KeyBacklightSyncCli.exe brightness 45             # règle en valeur absolue (0 à 100)
+.\KeyBacklightSyncCli.exe brightness +5             # ou en relatif (+N / -N)
+.\KeyBacklightSyncCli.exe theme auto|light|dark     # thème de l'interface
+.\KeyBacklightSyncCli.exe language auto|fr|en       # langue (auto = langue de Windows)
+.\KeyBacklightSyncCli.exe autostart on|off          # démarrage avec Windows
+.\KeyBacklightSyncCli.exe export C:\chemin\KeyBacklightSync.ini
+.\KeyBacklightSyncCli.exe import C:\chemin\KeyBacklightSync.ini --dry-run   # aperçu seul
+.\KeyBacklightSyncCli.exe import C:\chemin\KeyBacklightSync.ini             # aperçu, choix, confirmation
+.\KeyBacklightSyncCli.exe import C:\chemin\KeyBacklightSync.ini --all --yes
+.\KeyBacklightSyncCli.exe import C:\chemin\KeyBacklightSync.ini --only TimerSeconds,ThreshHigh --yes
+.\KeyBacklightSyncCli.exe selfcheck
+.\KeyBacklightSyncCli.exe help
 ```
 
 `import` affiche toujours l'aperçu numéroté (`[n] libellé (Clé) : actuel →
@@ -129,7 +129,7 @@ nouveau`), puis :
   l'aperçu (et les paramètres retenus s'ils sont précisés) puis s'arrête sans
   rien écrire.
 
-- Si `BacklightSync.exe` tourne, chaque réglage est appliqué à chaud dans
+- Si `KeyBacklightSync.exe` tourne, chaque réglage est appliqué à chaud dans
   l'instance résidente (interface, icône de notification et matériel mis à
   jour immédiatement).
 - S'il ne tourne pas, la CLI enregistre le réglage dans `HKCU` et applique
@@ -185,14 +185,14 @@ nouveau`), puis :
   hooks ne sont pas installés. Si l'abonnement échoue ou si l'état est
   inconnu, `OnTimer` réinterroge le capot toutes les 5 s. À l'ouverture, le
   compteur d'inactivité repart de zéro et le niveau désiré est réappliqué.
-  `BacklightSyncCli.exe status` affiche `Capot (écran interne) : ouvert`,
+  `KeyBacklightSyncCli.exe status` affiche `Capot (écran interne) : ouvert`,
   `fermé — gestion du clavier suspendue` ou `état inconnu`.
-- **Réglages** : `HKCU\Software\BacklightSync` — `SyncEnabled`, `ThreshLow`,
+- **Réglages** : `HKCU\Software\KeyBacklightSync` — `SyncEnabled`, `ThreshLow`,
   `ThreshHigh`, `LevelLow`, `LevelMid`, `LevelHigh`, `TimerEnabled`,
   `TimerSeconds`, `MouseActivity`, `ManualLevel`, `GuiTheme` (0 auto, 1 clair,
   2 sombre), `Language` (0 auto, 1 français, 2 anglais), `GuiX`, `GuiY`.
   Les modifications GUI/CLI sont sérialisées par le mutex nommé
-  `Local\BacklightSyncConfig` ; l'interface n'applique un réglage que si son
+  `Local\KeyBacklightSyncConfig` ; l'interface n'applique un réglage que si son
   écriture dans `HKCU` a réussi (sinon message d'erreur et rechargement de la
   configuration réellement enregistrée).
 - **Langue** : `Language` dans HKCU — `0` auto (langue d'affichage Windows :
@@ -201,10 +201,10 @@ nouveau`), puis :
   tray, dialogues thémés d'export/import, erreurs, aide et sortie de la CLI,
   `--selfcheck`) sont choisis par paires `T(fr, en)`. Le changement est
   appliqué à chaud par `ReloadFromRegistry` + `Refresh` (titre, noms
-  accessibles des contrôles, infobulle, repeint) ; `BacklightSyncCli.exe`
+  accessibles des contrôles, infobulle, repeint) ; `KeyBacklightSyncCli.exe`
   relit `Language` à chaque exécution.
 - **Export / import** : fichier texte ASCII/UTF-8 `clé=valeur` avec section
-  `[BacklightSync]` : `SyncEnabled`, `LevelLow`, `LevelMid`, `LevelHigh`,
+  `[KeyBacklightSync]` : `SyncEnabled`, `LevelLow`, `LevelMid`, `LevelHigh`,
   `ThreshLow`, `ThreshHigh`, `TimerEnabled`, `TimerSeconds`, `MouseActivity`,
   `ManualLevel`, `GuiTheme`, `Language`. `ParseImportFile` lit et valide tout le fichier
   sans écrire et prépare l'aperçu (valeurs actuelles et nouvelles valeurs
@@ -218,22 +218,22 @@ nouveau`), puis :
   ignorées, une valeur invalide annule tout l'import. Le démarrage avec Windows (`Run`)
   n'est pas exporté. L'interface utilise deux fenêtres modales dessinées en
   GDI+ avec `g.theme` (mode sombre/clair + accent) et le titre sombre DWM :
-  la fenêtre d'aperçu (`BacklightSyncImportWindow`, cases et boutons
+  la fenêtre d'aperçu (`KeyBacklightSyncImportWindow`, cases et boutons
   owner-draw, `IDC_IMPORT_TOGGLE` / `IDC_IMPORT_ROW_BASE` dans
   `src\Resource.h`) et une fenêtre de message générique
-  (`BacklightSyncMessageWindow`) pour les confirmations et erreurs
+  (`KeyBacklightSyncMessageWindow`) pour les confirmations et erreurs
   d'export/import.
-- **Ligne de commande** : `BacklightSyncCli.exe` (même source compilée en
+- **Ligne de commande** : `KeyBacklightSyncCli.exe` (même source compilée en
   sous-système console ; COM/WMI n'est initialisé que par les commandes qui en
   ont besoin) écrit les réglages dans `HKCU` puis envoie
   `kMsgReload` (`SendMessageTimeout`, 3 s) à la fenêtre résidente de
-  `BacklightSync.exe` qui recharge la configuration et l'applique à chaud
+  `KeyBacklightSync.exe` qui recharge la configuration et l'applique à chaud
   (même chemin que l'interface : hooks, matériel, tray, thème) ; si elle ne
   répond pas, la CLI affiche un avertissement indiquant que le réglage sera
   pris en compte à son redémarrage. `open`/`quit` envoient
   `kMsgShow`/`kMsgQuit`. Sans instance résidente, la
   CLI lit la luminosité via WMI et applique directement le niveau clavier
-  (`\\.\EnergyDrv`) ; `open` relance `BacklightSync.exe`.
+  (`\\.\EnergyDrv`) ; `open` relance `KeyBacklightSync.exe`.
 
 ## Compilation
 
@@ -244,14 +244,14 @@ build.cmd
 Prérequis : Visual Studio 2019 Build Tools (MSVC 14.29 x64, `vcvars64.bat`) ou
 version ultérieure (détection automatique par `vswhere`), Windows SDK
 10.0.19041 ou ultérieur ; compilation en C++20 (`/std:c++20`). Sorties dans
-`bin\` : `BacklightSync.exe` (interface + tray, sous-système Windows) et
-`BacklightSyncCli.exe` (ligne de commande, sous-système console). Les binaires
+`bin\` : `KeyBacklightSync.exe` (interface + tray, sous-système Windows) et
+`KeyBacklightSyncCli.exe` (ligne de commande, sous-système console). Les binaires
 précompilés sont inclus dans `bin\` dans le dépôt. Fermer l'application avant
 de recompiler (l'exécutable en cours est verrouillé).
 
 À chaque push sur `main` touchant `src/` ou `build.cmd`, GitHub Actions
 (`.github/workflows/release.yml`) recompile les deux exécutables, exécute
-`BacklightSyncCli.exe selfcheck` puis publie automatiquement une release avec
+`KeyBacklightSyncCli.exe selfcheck` puis publie automatiquement une release avec
 les binaires et `SHA256SUMS.txt` (version patch incrémentée à partir du dernier
 tag `vX.Y.Z`) ; un push qui ne modifie que la documentation ou le workflow ne
 déclenche pas de release. Le workflow peut aussi être lancé manuellement.
@@ -289,10 +289,10 @@ propose ses mises à jour chaque semaine.
   mesure 865 DIP de haut par défaut (carte Langue incluse), avec redimensionnement
   et défilement vertical automatique sur les écrans plus bas.
 - Le suivi continu et le minuteur d'extinction ne fonctionnent que si
-  `BacklightSync.exe` tourne (zone de notification) ; sans instance résidente,
+  `KeyBacklightSync.exe` tourne (zone de notification) ; sans instance résidente,
   la CLI enregistre les réglages et applique seulement le niveau clavier ou la
   luminosité immédiats.
-- `--selfcheck` (et `BacklightSyncCli.exe selfcheck`) écrit sur la console dans
+- `--selfcheck` (et `KeyBacklightSyncCli.exe selfcheck`) écrit sur la console dans
   la page de code ANSI : les accents peuvent être remplacés lors d'une
   redirection.
 - CLI non testée sous `cmd.exe` ni dans un terminal autre que PowerShell 7 /
@@ -328,16 +328,16 @@ propose ses mises à jour chaque semaine.
 
 ```
 build.cmd                  compilation des deux exécutables (icône incluse dans la GUI)
-src\BacklightSync.cpp      source unique : GUI/tray + CLI (BACKLIGHTSYNC_CLI) + moteur, WMI, EnergyDrv
-src\BacklightSync.rc       ressource icône
+src\KeyBacklightSync.cpp      source unique : GUI/tray + CLI (KEYBACKLIGHTSYNC_CLI) + moteur, WMI, EnergyDrv
+src\KeyBacklightSync.rc       ressource icône
 src\Resource.h             identifiants des contrôles du dialogue d'import
-src\BacklightSync.ico      icône multi-tailles (16 à 256 px)
+src\KeyBacklightSync.ico      icône multi-tailles (16 à 256 px)
 assets\appicon.png         source 1024 px
 tools\make_icon.py         régénère appicon.png et le .ico (Pillow)
 .github\workflows\release.yml  compilation, selfcheck et release automatique
 .github\dependabot.yml     mises à jour hebdomadaires des GitHub Actions
-bin\BacklightSync.exe      binaire précompilé interface + zone de notification
-bin\BacklightSyncCli.exe   binaire précompilé ligne de commande
+bin\KeyBacklightSync.exe      binaire précompilé interface + zone de notification
+bin\KeyBacklightSyncCli.exe   binaire précompilé ligne de commande
 README.md                  documentation en français (par défaut)
 README.en.md               documentation en anglais
 LICENSE                    GPL-3.0
@@ -347,7 +347,7 @@ CHANGELOG.en.md            historique, limites et tests (anglais)
 
 ## Remerciements
 
-BacklightSync n'existerait pas sans les projets et travaux suivants :
+KeyBacklight Sync n'existerait pas sans les projets et travaux suivants :
 
 - **[gonwan/ideapad-keyboard-backlight](https://github.com/gonwan/ideapad-keyboard-backlight)**
   et son article [« Keyboard Backlight Control on Lenovo Ideapad & Xiaoxin

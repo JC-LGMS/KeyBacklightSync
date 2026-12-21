@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Jean-Cyril Poiraud <jclgms@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
-// BacklightSync.cpp — rétroéclairage du clavier synchronisé sur la luminosité
+// KeyBacklightSync.cpp — rétroéclairage du clavier synchronisé sur la luminosité
 // de l'écran interne (WMI) via le pilote Lenovo EnergyDrv (\\.\EnergyDrv),
 // minuteur d'extinction sur inactivité, icône de zone de notification et
 // interface Win32 moderne (GDI+, thème clair/sombre, accent système).
@@ -54,12 +54,12 @@ using namespace Gdiplus;
 // ---------------------------------------------------------------------------
 // Constantes
 // ---------------------------------------------------------------------------
-constexpr wchar_t kRegSubKey[] = L"Software\\BacklightSync";
+constexpr wchar_t kRegSubKey[] = L"Software\\KeyBacklightSync";
 constexpr wchar_t kRunKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t kRunValue[] = L"BacklightSync";
-constexpr wchar_t kMutexName[] = L"Local\\BacklightSync";
-constexpr wchar_t kWindowClass[] = L"BacklightSyncWindow";
+constexpr wchar_t kRunValue[] = L"KeyBacklightSync";
+constexpr wchar_t kMutexName[] = L"Local\\KeyBacklightSync";
+constexpr wchar_t kWindowClass[] = L"KeyBacklightSyncWindow";
 
 constexpr wchar_t kPersonalizeKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -179,7 +179,7 @@ const LevelNameTable kLevelInlineNames{true, false};
 const LevelNameTable kLevelSegmentNames{false, true};
 
 // ---------------------------------------------------------------------------
-// Configuration (HKCU\Software\BacklightSync)
+// Configuration (HKCU\Software\KeyBacklightSync)
 // ---------------------------------------------------------------------------
 struct Config {
     bool syncEnabled = true;
@@ -267,7 +267,7 @@ bool WriteDword(const wchar_t* name, DWORD value) {
 struct ConfigLock {
     HANDLE handle = nullptr;
     ConfigLock() {
-        handle = CreateMutexW(nullptr, FALSE, L"Local\\BacklightSyncConfig");
+        handle = CreateMutexW(nullptr, FALSE, L"Local\\KeyBacklightSyncConfig");
         if (handle) {
             WaitForSingleObject(handle, 2000);
         }
@@ -444,8 +444,8 @@ bool ExportSettingsFile(const std::wstring& path, std::wstring& error) {
     char buffer[1024];
     const int length = snprintf(
         buffer, sizeof(buffer),
-        "; BacklightSync - exported settings (v1)\r\n"
-        "[BacklightSync]\r\n"
+        "; KeyBacklight Sync - exported settings (v1)\r\n"
+        "[KeyBacklightSync]\r\n"
         "SyncEnabled=%d\r\n"
         "LevelLow=%d\r\n"
         "LevelMid=%d\r\n"
@@ -773,8 +773,8 @@ bool ParseImportData(const std::string& data, const Config& currentCfg,
         pos = end + 1;
     }
     if (recognized == 0) {
-        error = T(L"Aucun paramètre BacklightSync reconnu dans ce fichier.",
-                  L"No BacklightSync setting recognized in this file.");
+        error = T(L"Aucun paramètre KeyBacklight Sync reconnu dans ce fichier.",
+                  L"No KeyBacklight Sync setting recognized in this file.");
         return false;
     }
     // Les deux seuils forment une paire liée : dès que l'un est dans le
@@ -1492,7 +1492,7 @@ bool SetKeyboardLevel(int level) {
 // ---------------------------------------------------------------------------
 // Capot / écran interne (GUID_LIDSWITCH_STATE_CHANGE)
 // ---------------------------------------------------------------------------
-constexpr wchar_t kLidProbeClass[] = L"BacklightSyncLidProbeWindow";
+constexpr wchar_t kLidProbeClass[] = L"KeyBacklightSyncLidProbeWindow";
 
 LRESULT CALLBACK LidProbeProc(HWND hwnd, UINT msg, WPARAM wParam,
                               LPARAM lParam) {
@@ -1834,7 +1834,7 @@ bool RunEntryExists() {
     }
     value.resize(wcsnlen(value.c_str(), value.size()));
     const std::wstring expected =
-        L"\"" + ModulePath(L"BacklightSync.exe") + L"\" --tray";
+        L"\"" + ModulePath(L"KeyBacklightSync.exe") + L"\" --tray";
     return _wcsicmp(value.c_str(), expected.c_str()) == 0;
 }
 
@@ -1844,7 +1844,7 @@ bool SetAutostart(bool enable) {
         return res == ERROR_SUCCESS || res == ERROR_FILE_NOT_FOUND;
     }
     std::wstring cmd =
-        L"\"" + ModulePath(L"BacklightSync.exe") + L"\" --tray";
+        L"\"" + ModulePath(L"KeyBacklightSync.exe") + L"\" --tray";
     return RegSetKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue, REG_SZ,
                            cmd.c_str(),
                            static_cast<DWORD>((cmd.size() + 1) *
@@ -1853,7 +1853,7 @@ bool SetAutostart(bool enable) {
 }
 
 void ShowError(const wchar_t* text) {
-    MessageBoxW(g.window, text, L"BacklightSync", MB_ICONWARNING);
+    MessageBoxW(g.window, text, L"KeyBacklight Sync", MB_ICONWARNING);
 }
 
 // Écrit un ou plusieurs réglages dans HKCU sous verrou inter-processus. En cas
@@ -1883,7 +1883,7 @@ bool PersistField(const wchar_t* name, DWORD value) {
 // Icône de zone de notification et menu
 // ---------------------------------------------------------------------------
 std::wstring BuildTrayTip() {
-    std::wstring tip = L"BacklightSync — ";
+    std::wstring tip = L"KeyBacklight Sync — ";
     if (!g.engine.kbdAvailable) {
         tip += T(L"clavier indisponible", L"keyboard unavailable");
         return tip;
@@ -2054,7 +2054,7 @@ void ShowTrayMenu() {
         return;
     }
     AppendMenuW(menu, MF_STRING, kMenuOpen,
-                T(L"Ouvrir BacklightSync", L"Open BacklightSync"));
+                T(L"Ouvrir KeyBacklight Sync", L"Open KeyBacklight Sync"));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu,
                 MF_STRING | (g.cfg.syncEnabled ? MF_CHECKED : MF_UNCHECKED),
@@ -2898,8 +2898,8 @@ void Refresh() {
     setControlName(kIdImport,
                    T(L"Importer les paramètres", L"Import settings"));
     SetWindowTextW(g.window,
-                   T(L"BacklightSync — rétroéclairage du clavier",
-                     L"BacklightSync — keyboard backlight"));
+                   T(L"KeyBacklight Sync — rétroéclairage du clavier",
+                     L"KeyBacklight Sync — keyboard backlight"));
 
     EnsureTrayIcon();
     UpdateTrayTip();
@@ -3118,13 +3118,13 @@ void EnsureGuiCreated() {
 // Commandes
 // ---------------------------------------------------------------------------
 void OnExportClicked() {
-    wchar_t path[MAX_PATH] = L"BacklightSync.ini";
+    wchar_t path[MAX_PATH] = L"KeyBacklightSync.ini";
     OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = g.window;
     ofn.lpstrFilter = T(
-        L"Paramètres BacklightSync (*.ini)\0*.ini\0Tous les fichiers (*.*)\0*.*\0",
-        L"BacklightSync settings (*.ini)\0*.ini\0All files (*.*)\0*.*\0");
+        L"Paramètres KeyBacklight Sync (*.ini)\0*.ini\0Tous les fichiers (*.*)\0*.*\0",
+        L"KeyBacklight Sync settings (*.ini)\0*.ini\0All files (*.*)\0*.*\0");
     ofn.lpstrFile = path;
     ofn.nMaxFile = MAX_PATH;
     ofn.lpstrDefExt = L"ini";
@@ -3145,7 +3145,7 @@ void OnExportClicked() {
     ShowThemedMessage(g.window, message, false);
 }
 
-constexpr wchar_t kImportWindowClass[] = L"BacklightSyncImportWindow";
+constexpr wchar_t kImportWindowClass[] = L"KeyBacklightSyncImportWindow";
 
 struct ImportDialogContext {
     ImportPreview preview;
@@ -3535,7 +3535,7 @@ LRESULT CALLBACK ImportWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
 }
 
-constexpr wchar_t kMessageWindowClass[] = L"BacklightSyncMessageWindow";
+constexpr wchar_t kMessageWindowClass[] = L"KeyBacklightSyncMessageWindow";
 
 struct ThemedMessageContext {
     std::wstring message;
@@ -3762,8 +3762,8 @@ void ShowThemedMessage(HWND owner, const std::wstring& message, bool error) {
                           outerW, outerH);
     HWND popup = CreateWindowExW(
         exStyle, kMessageWindowClass,
-        error ? T(L"BacklightSync — Erreur", L"BacklightSync — Error")
-              : L"BacklightSync",
+        error ? T(L"KeyBacklight Sync — Erreur", L"KeyBacklight Sync — Error")
+              : L"KeyBacklight Sync",
         style, x, y, outerW, outerH, owner, nullptr, inst, &ctx);
     if (!popup) {
         return;
@@ -3806,8 +3806,8 @@ bool ShowImportDialog(HWND owner, ImportDialogContext& ctx) {
                           outerW, outerH);
     HWND popup = CreateWindowExW(
         exStyle, kImportWindowClass,
-        T(L"BacklightSync — Importer les paramètres",
-          L"BacklightSync — Import settings"),
+        T(L"KeyBacklight Sync — Importer les paramètres",
+          L"KeyBacklight Sync — Import settings"),
         style, x, y, outerW, outerH, owner, nullptr, inst, &ctx);
     if (!popup) {
         return false;
@@ -3822,8 +3822,8 @@ void OnImportClicked() {
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = g.window;
     ofn.lpstrFilter = T(
-        L"Paramètres BacklightSync (*.ini)\0*.ini\0Tous les fichiers (*.*)\0*.*\0",
-        L"BacklightSync settings (*.ini)\0*.ini\0All files (*.*)\0*.*\0");
+        L"Paramètres KeyBacklight Sync (*.ini)\0*.ini\0Tous les fichiers (*.*)\0*.*\0",
+        L"KeyBacklight Sync settings (*.ini)\0*.ini\0All files (*.*)\0*.*\0");
     ofn.lpstrFile = path;
     ofn.nMaxFile = MAX_PATH;
     ofn.lpstrDefExt = L"ini";
@@ -4547,9 +4547,9 @@ bool HasArg(const wchar_t* name) {
     return found;
 }
 
-#ifdef BACKLIGHTSYNC_CLI
+#ifdef KEYBACKLIGHTSYNC_CLI
 // ---------------------------------------------------------------------------
-// Interface en ligne de commande (BacklightSyncCli.exe)
+// Interface en ligne de commande (KeyBacklightSyncCli.exe)
 // ---------------------------------------------------------------------------
 void CliWriteStream(DWORD stdId, const wchar_t* text) {
     HANDLE handle = GetStdHandle(stdId);
@@ -4598,7 +4598,7 @@ void CliPrintUsage(DWORD stdId) {
     if (g_english) {
         CliWriteStream(
             stdId,
-            L"BacklightSyncCli — command-line control for BacklightSync\n"
+            L"KeyBacklightSyncCli — command-line control for KeyBacklight Sync\n"
             L"\n"
             L"Commands:\n"
             L"  status                          Show state (app, screen, keyboard, settings)\n"
@@ -4628,7 +4628,7 @@ void CliPrintUsage(DWORD stdId) {
     }
     CliWriteStream(
         stdId,
-        L"BacklightSyncCli — contrôle en ligne de commande de BacklightSync\n"
+        L"KeyBacklightSyncCli — contrôle en ligne de commande de KeyBacklight Sync\n"
         L"\n"
         L"Commandes :\n"
         L"  status                          Affiche l'état (application, écran, clavier, réglages)\n"
@@ -4775,7 +4775,7 @@ void CliWriteConfigAndApply(const Config& cfg) {
 }
 
 bool CliStartGui(bool hidden) {
-    const std::wstring exe = ModulePath(L"BacklightSync.exe");
+    const std::wstring exe = ModulePath(L"KeyBacklightSync.exe");
     if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) {
         return false;
     }
@@ -4888,8 +4888,8 @@ int CliMain(int argc, wchar_t** argv) {
     }
     auto needArgs = [&](int count) {
         if (argc < 2 + count) {
-            CliError(T(L"Argument manquant. Voir « BacklightSyncCli help ».\n",
-                       L"Missing argument. See \"BacklightSyncCli help\".\n"));
+            CliError(T(L"Argument manquant. Voir « KeyBacklightSyncCli help ».\n",
+                       L"Missing argument. See \"KeyBacklightSyncCli help\".\n"));
             return false;
         }
         return true;
@@ -4912,8 +4912,8 @@ int CliMain(int argc, wchar_t** argv) {
             return 0;
         }
         if (!CliStartGui(true)) {
-            CliError(T(L"Impossible de démarrer BacklightSync.exe.\n",
-                       L"Cannot start BacklightSync.exe.\n"));
+            CliError(T(L"Impossible de démarrer KeyBacklightSync.exe.\n",
+                       L"Cannot start KeyBacklightSync.exe.\n"));
             return 1;
         }
         CliPrint(T(L"Application démarrée en zone de notification.\n",
@@ -4929,8 +4929,8 @@ int CliMain(int argc, wchar_t** argv) {
             return 0;
         }
         if (!CliStartGui(false)) {
-            CliError(T(L"Impossible de démarrer BacklightSync.exe.\n",
-                       L"Cannot start BacklightSync.exe.\n"));
+            CliError(T(L"Impossible de démarrer KeyBacklightSync.exe.\n",
+                       L"Cannot start KeyBacklightSync.exe.\n"));
             return 1;
         }
         CliPrint(T(L"Application démarrée.\n", L"App started.\n"));
@@ -5526,11 +5526,11 @@ int CliMain(int argc, wchar_t** argv) {
     CliPrintUsage(STD_ERROR_HANDLE);
     return 1;
 }
-#endif  // BACKLIGHTSYNC_CLI
+#endif  // KEYBACKLIGHTSYNC_CLI
 
 }  // namespace
 
-#ifndef BACKLIGHTSYNC_CLI
+#ifndef KEYBACKLIGHTSYNC_CLI
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     LoadLanguageFromRegistry();
     if (HasArg(L"--selfcheck")) {
@@ -5692,8 +5692,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 
     HWND hwnd = CreateWindowExW(
         exStyle, kWindowClass,
-        T(L"BacklightSync — rétroéclairage du clavier",
-          L"BacklightSync — keyboard backlight"),
+        T(L"KeyBacklight Sync — rétroéclairage du clavier",
+          L"KeyBacklight Sync — keyboard backlight"),
         style, windowX, windowY, outerW, outerH, nullptr, nullptr, instance,
         nullptr);
     if (!hwnd) {

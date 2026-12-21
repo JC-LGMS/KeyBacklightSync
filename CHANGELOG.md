@@ -1,4 +1,4 @@
-# Changelog — BacklightSync
+# Changelog — KeyBacklight Sync
 
 Français | [English](CHANGELOG.en.md)
 
@@ -34,7 +34,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
 - ⚠️ **Sortie `--selfcheck`** en page de code ANSI : accents remplacés quand
   la sortie est redirigée.
 - ⚠️ **CLI** : le suivi continu et le minuteur ne tournent que si
-  `BacklightSync.exe` est lancé ; sans instance résidente la CLI enregistre les
+  `KeyBacklightSync.exe` est lancé ; sans instance résidente la CLI enregistre les
   réglages et n'applique que le niveau clavier / la luminosité immédiats.
 - ❌ **CLI non testée** sous `cmd.exe` ni un autre terminal que PowerShell 7 /
   Windows Terminal.
@@ -58,6 +58,22 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 865 DIP par défaut, redimensionnable et
   défilante sur les écrans plus bas.
 
+## 2026-12-21 — Renommage en KeyBacklight Sync
+
+### Changements
+
+- **Renommage complet** : l'application, les exécutables
+  (`bin\KeyBacklightSync.exe`, `bin\KeyBacklightSyncCli.exe`), les sources
+  (`src\KeyBacklightSync.cpp`, `.rc`, `.ico`), la macro CLI
+  (`KEYBACKLIGHTSYNC_CLI`), la clé `HKCU\Software\KeyBacklightSync`, le mutex
+  `Local\KeyBacklightSync`, les classes de fenêtres, la valeur d'autostart
+  `KeyBacklightSync`, le format d'import/export (`[KeyBacklightSync]`, fichier
+  `KeyBacklightSync.ini`), les releases et la documentation passent de
+  BacklightSync à KeyBacklight Sync.
+- **Ancienne configuration** : les réglages de l'ancienne clé
+  `HKCU\Software\BacklightSync` ne sont pas relus automatiquement ; migrer les
+  valeurs ou réimporter un export `.ini`.
+
 ## 2026-12-21 — Documentation bilingue, releases automatiques et mise à jour de la stack
 
 ### Changements
@@ -66,12 +82,12 @@ Toutes les dates sont au format AAAA-MM-JJ.
   français par défaut, avec versions anglaises `README.en.md`,
   `CHANGELOG.en.md`, `AGENTS.en.md` et liens de langue en tête de chaque
   fichier.
-- **Binaires publiés** : `bin\BacklightSync.exe` et `bin\BacklightSyncCli.exe`
+- **Binaires publiés** : `bin\KeyBacklightSync.exe` et `bin\KeyBacklightSyncCli.exe`
   suivis dans le dépôt ; chaque release GitHub publie les deux exécutables et
   `SHA256SUMS.txt`.
 - **Workflow de release** : `.github/workflows/release.yml` déclenché par les
   pushes sur `main` touchant `src/` ou `build.cmd` (ou manuellement), avec
-  compilation, exécution de `BacklightSyncCli.exe selfcheck` avant publication,
+  compilation, exécution de `KeyBacklightSyncCli.exe selfcheck` avant publication,
   version patch incrémentée depuis le dernier tag `vX.Y.Z`, et aucune release
   si le commit est déjà tagué.
 - **Stack** : compilation en C++20 (`/std:c++20`, appels GDI+
@@ -104,7 +120,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
   serait disponible), l'interface l'indique et `UpdateHooks` est retenté toutes
   les 5 s ; l'enregistrement de l'entrée brute souris est aussi retenté.
 - ✅ **Concurrence CLI/GUI** : cycle lecture-modification-écriture protégé par
-  `ConfigLock` (`Local\BacklightSyncConfig`) dans les commandes CLI et les
+  `ConfigLock` (`Local\KeyBacklightSyncConfig`) dans les commandes CLI et les
   écritures GUI/import ; plus de perte de réglage entre deux commandes
   simultanées.
 - ✅ **Capot sans repli** : `QueryLidState` attend au maximum 200 ms ; capot
@@ -120,7 +136,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
 - ✅ **Instance unique** : le deuxième lancement attend jusqu'à 2 s la fenêtre
   de la première instance avant de quitter.
 - ✅ **Démarrage avec Windows** : `RunEntryExists` compare la commande
-  enregistrée au chemin courant (`"...\BacklightSync.exe" --tray`).
+  enregistrée au chemin courant (`"...\KeyBacklightSync.exe" --tray`).
 - ✅ **Export atomique** : écriture dans `<fichier>.tmp`, `FlushFileBuffers`
   puis `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)`.
 - ✅ **Code mort et duplication** : suppression de `kWindowTitle`,
@@ -135,7 +151,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
 ### Tests effectués
 
 - `build.cmd` : compilation GUI + CLI sans erreur ni avertissement.
-- `BacklightSyncCli.exe selfcheck` : 14 contrôles logiques OK, sondes WMI et
+- `KeyBacklightSyncCli.exe selfcheck` : 14 contrôles logiques OK, sondes WMI et
   EnergyDrv OK (écran 40 %, clavier niveau 2).
 - CLI : `import --dry-run --only Bidule` → code 1 ; `--dry-run --only ThreshLow`
   → aperçu 25/60 → 90/95, paramètres retenus (2), aucune écriture ; import réel
@@ -200,7 +216,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
   (plage basse) ; `brightness 40` → niveau 2, après ouverture.
 - `open` : création de 32 contrôles + fenêtre visible, `Suivi écran → clavier
   (activé)` et `Langue française` présents ; `language en` → titre
-  « BacklightSync — keyboard backlight », « Screen → keyboard sync (on) »,
+  « KeyBacklightSync — keyboard backlight », « Screen → keyboard sync (on) »,
   « English language » ; `language auto` → retour français.
 - Masquage X : fenêtre invisible, WS 1,64 Mo (privé 3,5 Mo après création de
   l'interface) ; `open` → réouverture visible ; `quit` → processus terminé.
@@ -260,7 +276,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
   français (Windows français) ; capture d'écran complète en anglais contrôlée
   (aucune troncature).
 - Dialogue d'import en anglais (fichier `TimerSeconds=25`) : titre
-  `BacklightSync — Import settings`, ligne `Inactivity delay [TimerSeconds] :
+  `KeyBacklightSync — Import settings`, ligne `Inactivity delay [TimerSeconds] :
   30 s → 25 s`, boutons `Deselect all` / `Import selected` / `Cancel`,
   hauteur adaptée à 1 ligne (capture), message de succès anglais, import
   appliqué (`TimerSeconds=25`, clavier niveau 2).
@@ -310,7 +326,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
 
 ### Tests effectués
 
-- Sonde réelle : fenêtre sonde Python puis `BacklightSyncCli.exe status`
+- Sonde réelle : fenêtre sonde Python puis `KeyBacklightSyncCli.exe status`
   → `Capot (écran interne) : ouvert` ; lancement GUI → état initial ouvert,
   clavier niveau 2 (écran 40 %, plage moyenne = 2).
 - Simulation interne temporaire capot fermé (message `WM_APP+8`, retiré
@@ -330,7 +346,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
 ### ⚠️ Erreurs et problèmes
 
 - ⚠️ **Corrigé — message de confirmation invisible et bloquant** : la fenêtre
-  modale `BacklightSyncMessageWindow` était créée sans `ShowWindow` ; le fil
+  modale `KeyBacklightSyncMessageWindow` était créée sans `ShowWindow` ; le fil
   principal restait bloqué dans sa boucle modale sans rien afficher (détecté au
   test : `visible=False`). → `EnableWindow(owner, FALSE)` + `ShowWindow` +
   `UpdateWindow` + `SetForegroundWindow` avant la boucle, restauration du
@@ -347,18 +363,18 @@ Toutes les dates sont au format AAAA-MM-JJ.
 - **Aperçu d'import** : remplacement de la boîte de dialogue native
   `IDD_IMPORT_PREVIEW` (contenu clair, hauteur fixe 11 lignes) par une fenêtre
   modale dessinée en GDI+ avec `g.theme` (fond, cartes, accent, textes) et le
-  titre sombre DWM : `BacklightSyncImportWindow` (`ImportWndProc`,
+  titre sombre DWM : `KeyBacklightSyncImportWindow` (`ImportWndProc`,
   `ShowImportDialog`, `DrawImportCheckRow`, `DrawDialogButton`). Cases à cocher
   owner-draw avec coche accentuée, boutons owner-draw (primaire accentué),
   hauteur dynamique selon le nombre de paramètres présents, avertissement
   « Sélectionnez au moins un paramètre à importer. » intégré à la fenêtre
   (plus de `MessageBox`), `Échap`/fermeture = annulation.
 - **Messages d'export/import** : fenêtre modale générique
-  `BacklightSyncMessageWindow` (`MessageWndProc`, `ShowThemedMessage`) pour
+  `KeyBacklightSyncMessageWindow` (`MessageWndProc`, `ShowThemedMessage`) pour
   les confirmations et erreurs d'export/import (largeur 500 DIP, texte mesuré
   avec `DrawText` + `DT_CALCRECT`, bouton OK owner-draw, erreurs en rouge) ;
   remplace `ShowInfo`/`ShowError` dans ces deux flux.
-- `src\BacklightSync.rc` revient à la seule icône ; `src\Resource.h` ne garde
+- `src\KeyBacklightSync.rc` revient à la seule icône ; `src\Resource.h` ne garde
   que `IDC_IMPORT_TOGGLE` et `IDC_IMPORT_ROW_BASE`.
 
 ### Tests effectués
@@ -400,7 +416,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
   `actuelle → nouvelle` (nouvelles valeurs effectives après normalisation),
   puis écriture des seuls paramètres sélectionnés.
 - **Interface graphique** : boîte de dialogue `IDD_IMPORT_PREVIEW`
-  (`src\BacklightSync.rc`, `src\Resource.h`, `ImportDialogProc`) après le choix
+  (`src\KeyBacklightSync.rc`, `src\Resource.h`, `ImportDialogProc`) après le choix
   du fichier — une case à cocher par paramètre présent avec
   `libellé [Clé] : actuel → nouveau`, bouton **Tout cocher / Tout décocher**,
   boutons **Importer la sélection** / **Annuler**, refus si aucune case n'est
@@ -450,7 +466,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
 ### Ajouts
 
 - **Partagé GUI/CLI** : `ExportSettingsFile` / `ImportSettingsFile` dans
-  `src\BacklightSync.cpp` — format `[BacklightSync]` + `SyncEnabled`,
+  `src\KeyBacklightSync.cpp` — format `[KeyBacklightSync]` + `SyncEnabled`,
   `LevelLow/Mid/High`, `ThreshLow/High`, `TimerEnabled`, `TimerSeconds`,
   `MouseActivity`, `ManualLevel`, `GuiTheme`. L'import part de la config
   courante, n'applique que les clés présentes, ignore les clés inconnues,
@@ -506,7 +522,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
 
 ### Ajouts
 
-- **`BacklightSyncCli.exe`** (même source compilée en `/DBACKLIGHTSYNC_CLI`,
+- **`KeyBacklightSyncCli.exe`** (même source compilée en `/DKEYBACKLIGHTSYNC_CLI`,
   sous-système console) : `status`, `start`, `open`, `quit`, `sync on|off`,
   `mouse on|off`, `timer on|off`, `delay <5..600>`,
   `threshold low|high <0..100>`, `map low|mid|high <0|1|2>`, `level <0|1|2>`,
@@ -520,7 +536,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
   `kMsgShow`/`kMsgQuit`.
 - **Application directe sans instance résidente** : la CLI lit la luminosité
   (WMI) et applique le niveau clavier (`\\.\EnergyDrv`) ; `start`/`open`
-  lancent `BacklightSync.exe` s'il n'est pas démarré.
+  lancent `KeyBacklightSync.exe` s'il n'est pas démarré.
 - `build.cmd` compile les deux exécutables ; `README.md` documente toutes les
   commandes et le fonctionnement.
 
@@ -672,7 +688,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
 
 ### Ajouts
 
-- Application Win32/GDI+ (`bin\BacklightSync.exe`) : suivi écran → clavier par
+- Application Win32/GDI+ (`bin\KeyBacklightSync.exe`) : suivi écran → clavier par
   seuils (défaut 25 / 60 %, niveaux 0 / 1 / 2), réglage direct de la luminosité
   écran (−/+ 5 %), mode manuel clavier, minuteur d'inactivité (5–600 s, pas de
   5 s), démarrage avec Windows, thème Auto/Clair/Sombre et accent système, DPI
@@ -683,7 +699,7 @@ Toutes les dates sont au format AAAA-MM-JJ.
   unique ; ré-ajout de l'icône après redémarrage d'explorer (`TaskbarCreated`).
 - `--selfcheck` : 9 assertions de logique (mapping, normalisation des seuils,
   bornes du délai) + sonde matérielle en lecture seule.
-- Icône `assets\appicon.png` + `src\BacklightSync.ico`, outil
+- Icône `assets\appicon.png` + `src\KeyBacklightSync.ico`, outil
   `tools\make_icon.py`, `build.cmd`, `README.md`, `.gitignore`, `LICENSE`.
 
 ### Tests effectués
@@ -705,5 +721,5 @@ Toutes les dates sont au format AAAA-MM-JJ.
 - Fenêtre : X = masquée et processus vivant ; `--tray` = masquée au
   démarrage ; 2e exécution = fenêtre rouverte, un seul processus ; menu tray
   « Quitter » = sortie propre et position sauvegardée (`GuiX=300`, `GuiY=200`).
-- Réinitialisation après tests : `HKCU\Software\BacklightSync` supprimée,
+- Réinitialisation après tests : `HKCU\Software\KeyBacklightSync` supprimée,
   clé Run absente, luminosité écran 40 %, clavier niveau 1.
