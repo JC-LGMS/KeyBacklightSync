@@ -1,684 +1,684 @@
 # Changelog — BacklightSync
 
-Toutes les dates sont au format AAAA-MM-JJ.
+All dates are in YYYY-MM-DD format.
 
-> **Convention** : dans chaque version, la rubrique **« Erreurs et problèmes »**
-> apparaît en premier (✅ corrigé, ⚠️ limite ouverte, ❌ non testé).
+> **Convention**: in each release, the **"Errors and issues"** section
+> comes first (✅ fixed, ⚠️ open limitation, ❌ untested).
 
-## ⚠️ Problèmes connus (état actuel)
+## ⚠️ Known issues (current state)
 
-- ❌ **Non testé** : redémarrage complet de Windows et ouverture de session
-  réelle (clé Run avec `--tray` vérifiée, lancement `--tray` et instance unique
-  testés).
-- ❌ **Non testé** : autres modèles Lenovo (IdeaPad/ThinkBook) et autre compte
-  utilisateur.
-- ❌ **Non testé** : changement de DPI à chaud / écrans multiples (DPI 125 %
-  validé).
-- ⚠️ **Extinction matérielle ~15 s** sans frappe non désactivable : le
-  minuteur de l'application la complète sans la supprimer.
-- ⚠️ **Entrée brute souris** `WM_INPUT` (quand minuteur + option souris
-  actifs) : un message par événement souris de la session, traitement minimal ;
-  non mesuré sur souris très haute fréquence (1000 Hz).
-- ⚠️ **Événements WMI** : le suivi de luminosité dépend de l'abonnement
-  `__InstanceModificationEvent` ; repli automatique en interrogation 1 s non
-  testé en conditions réelles.
-- ⚠️ **Mesure CPU** : quantum du compteur processeur Windows (~15,6 ms).
-- ⚠️ **Tueur de processus** pendant l'extinction par minuteur : le clavier
-  peut rester éteint (relancer l'application ou `Fn + Espace`).
-- ⚠️ **3 niveaux discrets** uniquement (Éteint / Niveau 1 / Niveau 2), pas de
-  variation continue ; mode EC « auto » non exposé (pas de capteur de lumière
-  ambiante sur ce modèle).
-- ⚠️ **Écrans externes** non gérés (WMI cible la dalle interne).
-- ⚠️ **Sortie `--selfcheck`** en page de code ANSI : accents remplacés quand
-  la sortie est redirigée.
-- ⚠️ **CLI** : le suivi continu et le minuteur ne tournent que si
-  `BacklightSync.exe` est lancé ; sans instance résidente la CLI enregistre les
-  réglages et n'applique que le niveau clavier / la luminosité immédiats.
-- ❌ **CLI non testée** sous `cmd.exe` ni un autre terminal que PowerShell 7 /
+- ❌ **Untested**: full Windows restart and actual user sign-in
+  (Run key with `--tray` verified, `--tray` launch and single instance
+  tested).
+- ❌ **Untested**: other Lenovo models (IdeaPad/ThinkBook) and another user
+  account.
+- ❌ **Untested**: hot DPI change / multiple displays (125%
+  DPI validated).
+- ⚠️ **Hardware ~15 s power-off without keypress** cannot be disabled: the
+  application timer supplements it without removing it.
+- ⚠️ **Raw mouse input** `WM_INPUT` (when timer + mouse option
+  are active): one message per mouse event in the session, minimal processing;
+  not measured on very high-frequency mice (1000 Hz).
+- ⚠️ **WMI events**: brightness tracking depends on the
+  `__InstanceModificationEvent` subscription; automatic fallback to 1 s polling is
+  untested in real-world conditions.
+- ⚠️ **CPU measurement**: Windows CPU counter quantum (~15.6 ms).
+- ⚠️ **Process killer** during timer power-off: the keyboard
+  may remain off (relaunch the application or `Fn + Space`).
+- ⚠️ **3 discrete levels** only (Off / Level 1 / Level 2), no
+  continuous dimming; EC "auto" mode not exposed (no ambient light
+  sensor on this model).
+- ⚠️ **External displays** not supported (WMI targets the internal panel).
+- ⚠️ **`--selfcheck` output** in ANSI code page: accents replaced when
+  output is redirected.
+- ⚠️ **CLI**: continuous tracking and the timer only run when
+  `BacklightSync.exe` is running; without a resident instance, the CLI saves
+  settings and only applies the keyboard level / brightness immediately.
+- ❌ **CLI untested** under `cmd.exe` or any terminal other than PowerShell 7 /
   Windows Terminal.
-- ⚠️ **Export/import** : le démarrage avec Windows n'est pas exporté ; les
-  fichiers UTF-16 ne sont pas reconnus (ASCII/UTF-8 uniquement) ; seuils et
-  délai hors pas de 5 arrondis.
-- ⚠️ **Import** : aperçu et choix obligatoires dans la GUI (fenêtre modale
-  dessinée avec le thème actif) ; en CLI `import` interactif attend une saisie
-  terminal/pipe, sinon utiliser `--yes` avec `--only`/`--all`.
-- ⚠️ **Fenêtres modales export/import** : thème figé à l'ouverture ; les autres
-  erreurs de l'application (échec d'autostart) restent des `MessageBox`
-  natives.
-- ⚠️ **Gestion du rétroéclairage conditionnée au capot** : active uniquement
-  écran interne ouvert et connu ; fermeture physique du capot non testée
-  (validée par simulation interne temporaire retirée ensuite) ; capot inconnu
-  ou abonnement en échec = gestion suspendue et état réinterrogé toutes les 5 s.
-- ⚠️ **Clavier** : pilotage testé uniquement sur le clavier interne du Lenovo
-  IdeaPad Pro 5 16APH8 (83AR) ; les claviers externes ne sont pas pilotés.
-- ⚠️ **Multilingue** : français et anglais seulement ; le mode `Auto` en
-  anglais n'est pas testé sur un Windows d'affichage anglais (équivalent au
-  mode `EN`) ; fenêtre principale 865 DIP par défaut, redimensionnable et
-  défilante sur les écrans plus bas.
+- ⚠️ **Export/import**: launch with Windows is not exported; UTF-16
+  files are not recognized (ASCII/UTF-8 only); thresholds and
+  delay not in steps of 5 are rounded.
+- ⚠️ **Import**: preview and selection are mandatory in the GUI (modal window
+  drawn with the active theme); in the CLI, interactive `import` waits for terminal/pipe input,
+  otherwise use `--yes` with `--only`/`--all`.
+- ⚠️ **Export/import modal windows**: theme frozen on open; other
+  application errors (autostart failure) remain native `MessageBox`
+  dialogs.
+- ⚠️ **Lid-gated backlight management**: active only when the internal
+  screen is open and known; physical lid close untested
+  (validated via temporary internal simulation removed afterward); lid unknown
+  or subscription failure = management suspended and state re-queried every 5 s.
+- ⚠️ **Keyboard**: control tested only on the internal keyboard of the Lenovo
+  IdeaPad Pro 5 16APH8 (83AR); external keyboards are not controlled.
+- ⚠️ **Multilingual**: French and English only; `Auto` mode in
+  English is not tested on a Windows with English UI language (equivalent to
+  `EN` mode); main window 865 DIP by default, resizable and
+  scrollable on shorter screens.
 
-## 2026-12-21 — Corrections d'audit (import, persistance, CLI, capot, petits écrans)
+## 2026-12-21 — Audit fixes (import, persistence, CLI, lid, small screens)
 
-### ✅ Erreurs et problèmes corrigés
+### ✅ Errors and issues fixed
 
-- ✅ **Import partiel des seuils** : `ParseImportData`/`ApplyImportToConfig`
-  traitent les deux seuils comme une paire liée ; si l'un figure dans le
-  fichier, les deux sont présentés (cases GUI liées, `--only` CLI) et
-  appliqués ensemble, conformément à l'aperçu. Un seuil non sélectionné n'est
-  plus modifié à l'insu de l'utilisateur.
-- ✅ **Échecs d'écriture HKCU ignorés** : l'interface et le menu tray passent
-  par `PersistField`/`PersistFields` (sous verrou) ; en cas d'échec, message
-  d'erreur et rechargement de la configuration réellement enregistrée. Les
-  groupes de réglages liés (niveau manuel + arrêt du suivi) sont écrits
-  ensemble.
-- ✅ **Fenêtre trop haute sur petits écrans** : style redimensionnable
-  (`WS_THICKFRAME`, `WS_MAXIMIZEBOX`), hauteur bornée à la zone de travail au
-  démarrage, barre de défilement verticale automatique (`WM_VSCROLL`,
-  molette) et mise en page décalée par `g.scrollY`.
-- ✅ **Hooks clavier/souris en échec silencieux** : si le hook clavier n'est pas
-  installé, le minuteur n'éteint plus le clavier (aucun moyen de le rallumer
-  serait disponible), l'interface l'indique et `UpdateHooks` est retenté toutes
-  les 5 s ; l'enregistrement de l'entrée brute souris est aussi retenté.
-- ✅ **Concurrence CLI/GUI** : cycle lecture-modification-écriture protégé par
-  `ConfigLock` (`Local\BacklightSyncConfig`) dans les commandes CLI et les
-  écritures GUI/import ; plus de perte de réglage entre deux commandes
-  simultanées.
-- ✅ **Capot sans repli** : `QueryLidState` attend au maximum 200 ms ; capot
-  inconnu ou abonnement en échec = gestion du clavier suspendue et
-  réinterrogation toutes les 5 s (`kLidPollMs`) ; les hooks et applications
-  directes CLI exigent un capot connu et ouvert.
-- ✅ **`import --dry-run`** : `--only`/`--all` sont validés avant l'arrêt de
-  l'aperçu ; une clé inconnue renvoie toujours le code 1, et les paramètres
-  retenus sont affichés.
-- ✅ **CLI** : `CliEnv` (COM/WMI) n'est construit que pour `status`,
-  `brightness` et l'application directe avec suivi actif ; `CliNotifyReload`
-  signale un avertissement si l'interface résidente ne répond pas.
-- ✅ **Instance unique** : le deuxième lancement attend jusqu'à 2 s la fenêtre
-  de la première instance avant de quitter.
-- ✅ **Démarrage avec Windows** : `RunEntryExists` compare la commande
-  enregistrée au chemin courant (`"...\BacklightSync.exe" --tray`).
-- ✅ **Export atomique** : écriture dans `<fichier>.tmp`, `FlushFileBuffers`
-  puis `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)`.
-- ✅ **Code mort et duplication** : suppression de `kWindowTitle`,
+- ✅ **Partial import of thresholds**: `ParseImportData`/`ApplyImportToConfig`
+  treat both thresholds as a linked pair; if one is in the
+  file, both are presented (linked GUI checkboxes, CLI `--only`) and
+  applied together, in accordance with the preview. An unselected threshold is no
+  longer changed without the user's knowledge.
+- ✅ **HKCU write failures ignored**: the UI and tray menu go
+  through `PersistField`/`PersistFields` (under lock); on failure, error
+  message and reload of the configuration actually saved. Linked
+  setting groups (manual level + tracking stop) are written
+  together.
+- ✅ **Window too tall on small screens**: resizable style
+  (`WS_THICKFRAME`, `WS_MAXIMIZEBOX`), height clamped to the work area at
+  startup, automatic vertical scrollbar (`WM_VSCROLL`,
+  wheel) and layout offset by `g.scrollY`.
+- ✅ **Keyboard/mouse hooks failing silently**: if the keyboard hook is not
+  installed, the timer no longer turns off the keyboard (no way to turn it back on
+  would be available), the UI indicates it and `UpdateHooks` is retried every
+  5 s; registration of raw mouse input is also retried.
+- ✅ **CLI/GUI concurrency**: read-modify-write cycle protected by
+  `ConfigLock` (`Local\BacklightSyncConfig`) in CLI commands and
+  GUI/import writes; no more setting loss between two simultaneous
+  commands.
+- ✅ **Lid without fallback**: `QueryLidState` waits at most 200 ms; lid
+  unknown or subscription failure = keyboard management suspended and
+  re-queried every 5 s (`kLidPollMs`); hooks and direct CLI
+  applications require a known and open lid.
+- ✅ **`import --dry-run`**: `--only`/`--all` are validated before the preview
+  stops; an unknown key always returns code 1, and the retained
+  parameters are displayed.
+- ✅ **CLI**: `CliEnv` (COM/WMI) is built only for `status`,
+  `brightness` and direct application with active tracking; `CliNotifyReload`
+  reports a warning if the resident UI does not respond.
+- ✅ **Single instance**: the second launch waits up to 2 s for the first
+  instance's window before exiting.
+- ✅ **Launch with Windows**: `RunEntryExists` compares the
+  registered command with the current path (`"...\BacklightSync.exe" --tray`).
+- ✅ **Atomic export**: write to `<file>.tmp`, `FlushFileBuffers`
+  then `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)`.
+- ✅ **Dead code and duplication**: removal of `kWindowTitle`,
   `Engine::kbdCapability`, `ImportDialogContext::okButton`/`cancelButton`,
-  `ThemedMessageContext::okButton` ; factorisation de
-  `TrimText`/`ParseIntText`, `GetAdjustForDpi`, `ComputePopupPlacement` et
+  `ThemedMessageContext::okButton`; factoring of
+  `TrimText`/`ParseIntText`, `GetAdjustForDpi`, `ComputePopupPlacement` and
   `RunModalPopup`.
-- ✅ **Auto-contrôle** : `--selfcheck` couvre en plus l'import partiel des
-  seuils (`ThreshLow=90` → 90/95, `ThreshHigh=15` → 25/30, aucun seuil
-  sélectionné = inchangé).
+- ✅ **Self-check**: `--selfcheck` additionally covers partial import of
+  thresholds (`ThreshLow=90` → 90/95, `ThreshHigh=15` → 25/30, no threshold
+  selected = unchanged).
 
-### Tests effectués
+### Tests performed
 
-- `build.cmd` : compilation GUI + CLI sans erreur ni avertissement.
-- `BacklightSyncCli.exe selfcheck` : 14 contrôles logiques OK, sondes WMI et
-  EnergyDrv OK (écran 40 %, clavier niveau 2).
-- CLI : `import --dry-run --only Bidule` → code 1 ; `--dry-run --only ThreshLow`
-  → aperçu 25/60 → 90/95, paramètres retenus (2), aucune écriture ; import réel
-  → `ThreshLow=90`, `ThreshHigh=95` ; `sync off` et `timer off` lancés en
-  parallèle → les deux réglages enregistrés ; export atomique (pas de `.tmp`
-  résiduel, fichier remplacé).
-- GUI (écran 2560×1600, DPI 125 %) : 32 contrôles créés, fenêtre 593×1128 px
-  sans barre de défilement à la taille par défaut ; redimensionnée à 600 px de
-  haut → barre de défilement active (page 553, position max 522), `SB_BOTTOM`
-  et molette vérifiés par capture d'écran (carte État visible) ; clic sur
-  Minuteur et Seuil bas → écriture HKCU vérifiée puis valeurs restaurées.
-- Instance résidente relancée en `--tray`, configuration utilisateur restaurée
-  (Sync=1, 25/60, niveaux 1/2/0, minuteur 30 s, souris, manuel 1, thème auto).
-- Non testé : fermeture physique du capot, échec réel de
-  `SetWindowsHookEx`/`RegisterPowerSettingNotification`, Windows en anglais,
-  autres DPI/écrans.
+- `build.cmd`: GUI + CLI build without errors or warnings.
+- `BacklightSyncCli.exe selfcheck`: 14 logic checks OK, WMI and
+  EnergyDrv probes OK (screen 40%, keyboard level 2).
+- CLI: `import --dry-run --only Bidule` → code 1; `--dry-run --only ThreshLow`
+  → preview 25/60 → 90/95, retained parameters (2), no write; actual import
+  → `ThreshLow=90`, `ThreshHigh=95`; `sync off` and `timer off` run in
+  parallel → both settings saved; atomic export (no leftover `.tmp`,
+  file replaced).
+- GUI (2560×1600 screen, 125% DPI): 32 controls created, window 593×1128 px
+  without a scrollbar at the default size; resized to 600 px in
+  height → scrollbar active (page 553, max position 522), `SB_BOTTOM`
+  and wheel verified by screenshot (Status card visible); click on
+  Timer and Low threshold → HKCU write verified then values restored.
+- Resident instance relaunched with `--tray`, user configuration restored
+  (Sync=1, 25/60, levels 1/2/0, timer 30 s, mouse, manual 1, auto theme).
+- Untested: physical lid close, actual failure of
+  `SetWindowsHookEx`/`RegisterPowerSettingNotification`, Windows in English,
+  other DPI/displays.
 
-## 2026-12-21 — Optimisation (création paresseuse, resynchronisation espacée)
+## 2026-12-21 — Optimization (lazy creation, spaced resynchronization)
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Mesure** : quantum du compteur processeur Windows (~15,6 ms) ; un écart
-  ponctuel de 31–47 ms sur 30 s avait été observé avant optimisation (lors
-  d'une resynchronisation WMI ou d'un événement externe), puis 0 ms sur 45 s
-  après.
-- ⚠️ **Limite ouverte** : après une première ouverture de la fenêtre puis un
-  masquage, les 32 contrôles/polices restent alloués (mémoire privée ~3,5 Mo,
-  working set trimé ~1,6 Mo) ; seule une session n'ayant jamais ouvert la
-  fenêtre reste à 0 contrôle (WS ~0,4–1,2 Mo, privé ~2,6 Mo).
-- ⚠️ **Handles noyau** : inchangés (~214–217, dominés par WMI/COM) ; les
-  économies portent sur les objets GDI/USER et le processeur de démarrage.
+- ⚠️ **Measurement**: Windows CPU counter quantum (~15.6 ms); a one-off
+  discrepancy of 31–47 ms over 30 s had been observed before optimization (during
+  a WMI resynchronization or an external event), then 0 ms over 45 s
+  afterward.
+- ⚠️ **Open limitation**: after the window is first opened and then
+  hidden, the 32 controls/fonts remain allocated (private memory ~3.5 MB,
+  trimmed working set ~1.6 MB); only a session that has never opened the
+  window stays at 0 controls (WS ~0.4–1.2 MB, private ~2.6 MB).
+- ⚠️ **Kernel handles**: unchanged (~214–217, dominated by WMI/COM); the
+  savings concern GDI/USER objects and startup CPU.
 
-### Changements
+### Changes
 
-- **Création paresseuse de l'interface** : `EnsureGuiCreated()` (appelée par
-  `ShowMainWindow` ou dans `WM_CREATE` si `--tray` n'est pas demandé) crée
-  brosse, polices, contrôles et disposition au premier affichage seulement ;
-  `RefreshTheme` ne fait rien tant que l'interface n'est pas créée ;
-  `Refresh` reste sans effet sur les contrôles absents. Le moteur, l'icône de
-  notification, le menu tray et la CLI fonctionnent sans interface créée.
-- **Réveils espacés** : resynchronisation WMI portée de 30 s à 5 min
-  (`kScreenResyncMs = 300000`) et contrôle de secours du thème de 10 s à 60 s
-  (`kThemeCheckMs = 60000`) ; `WM_SETTINGCHANGE` et les événements WMI restent
-  immédiats.
+- **Lazy UI creation**: `EnsureGuiCreated()` (called by
+  `ShowMainWindow` or in `WM_CREATE` if `--tray` is not requested) creates
+  the brush, fonts, controls and layout only on first display;
+  `RefreshTheme` does nothing while the UI is not created;
+  `Refresh` remains a no-op for absent controls. The engine, notification
+  icon, tray menu and CLI work without a created UI.
+- **Spaced wakeups**: WMI resynchronization increased from 30 s to 5 min
+  (`kScreenResyncMs = 300000`) and theme fallback check from 10 s to 60 s
+  (`kThemeCheckMs = 60000`); `WM_SETTINGCHANGE` and WMI events remain
+  immediate.
 
-### Mesures (IdeaPad Pro 5 16APH8, `--tray`, config : minuteur 30 s, souris)
+### Measurements (IdeaPad Pro 5 16APH8, `--tray`, config: timer 30 s, mouse)
 
-| Indicateur | Avant | Après |
+| Metric | Before | After |
 |---|---|---|
-| CPU du processus à t+3 s | 93,8 ms | 62,5 ms |
-| CPU sur 45 s en tray | jusqu'à 31–47 ms ponctuels / 30 s | 0 ms mesuré (45 s) |
-| Working set à t+3 s | 0,37 Mo | 0,36 Mo |
-| Working set après 30–45 s | 3,03 Mo | 1,19–1,21 Mo |
-| Mémoire privée | 2,66–2,68 Mo | 2,50–2,61 Mo |
-| Contrôles enfant en tray | 32 | 0 (créés à la 1re ouverture) |
+| CPU of process at t+3 s | 93.8 ms | 62.5 ms |
+| CPU over 45 s in tray | up to 31–47 ms one-off / 30 s | 0 ms measured (45 s) |
+| Working set at t+3 s | 0.37 MB | 0.36 MB |
+| Working set after 30–45 s | 3.03 MB | 1.19–1.21 MB |
+| Private memory | 2.66–2.68 MB | 2.50–2.61 MB |
+| Child controls in tray | 32 | 0 (created on first open) |
 
-### Tests effectués
+### Tests performed
 
-- Démarrage `--tray` (CLI `start`) : 0 contrôle enfant, clavier niveau 2
-  (écran 40 %, plage milieu = 2), WS 0,36 Mo, privé 2,61 Mo, CPU 62,5 ms.
-- Sans interface créée : `brightness 25` → événement WMI → clavier niveau 1
-  (plage basse) ; `brightness 40` → niveau 2, après ouverture.
-- `open` : création de 32 contrôles + fenêtre visible, `Suivi écran → clavier
-  (activé)` et `Langue française` présents ; `language en` → titre
-  « BacklightSync — keyboard backlight », « Screen → keyboard sync (on) »,
-  « English language » ; `language auto` → retour français.
-- Masquage X : fenêtre invisible, WS 1,64 Mo (privé 3,5 Mo après création de
-  l'interface) ; `open` → réouverture visible ; `quit` → processus terminé.
-- Suivi 45 s en tray, échantillonnage 1 s : aucun delta CPU > 0,5 ms, luminosité
-  constante 40 %, WS final 1,2 Mo, privé 2,5 Mo, 8 threads.
-- Configuration utilisateur restaurée (Language supprimée, GuiX/GuiY
-  supprimées) et application relancée.
+- `--tray` launch (CLI `start`): 0 child controls, keyboard level 2
+  (screen 40%, mid range = 2), WS 0.36 MB, private 2.61 MB, CPU 62.5 ms.
+- Without UI created: `brightness 25` → WMI event → keyboard level 1
+  (low range); `brightness 40` → level 2, after opening.
+- `open`: creation of 32 controls + visible window, `Suivi écran → clavier
+  (activé)` and `Langue française` present; `language en` → title
+  "BacklightSync — keyboard backlight", "Screen → keyboard sync (on)",
+  "English language"; `language auto` → back to French.
+- Hiding X: window invisible, WS 1.64 MB (private 3.5 MB after UI
+  creation); `open` → visible re-open; `quit` → process terminated.
+- 45 s tracking in tray, 1 s sampling: no CPU delta > 0.5 ms, brightness
+  constant at 40%, final WS 1.2 MB, private 2.5 MB, 8 threads.
+- User configuration restored (Language deleted, GuiX/GuiY
+  deleted) and application relaunched.
 
-## 2026-12-21 — Multilingue français / anglais
+## 2026-12-21 — French / English multilingual support
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Limite ouverte** : seuls le français et l'anglais sont disponibles ;
-  en mode `Auto`, la langue anglaise (`GetUserDefaultUILanguage()` non
-  français) n'a pas été testée sur un Windows d'affichage anglais (validée via
-  le mode `EN`).
-- ⚠️ **Fenêtre agrandie** : 865 DIP de haut au lieu de 798 pour la nouvelle
-  carte « Langue ».
-- ⚠️ **Thème/dialogues** : les fenêtres modales export/import restent dans la
-  langue active à leur ouverture (un changement via la CLI pendant qu'elles
-  sont ouvertes n'est pas répercuté).
-- ❌ **Non testé** : textes anglais tronqués sur des DPI/tailles extrêmes
-  (capture 125 % contrôlée) ; autres langues.
+- ⚠️ **Open limitation**: only French and English are available;
+  in `Auto` mode, the English language (`GetUserDefaultUILanguage()` not
+  French) has not been tested on a Windows with English UI language (validated via
+  `EN` mode).
+- ⚠️ **Enlarged window**: 865 DIP high instead of 798 for the new
+  "Language" card.
+- ⚠️ **Theme/dialogs**: export/import modal windows remain in the
+  language active when they open (a change via the CLI while they
+  are open is not reflected).
+- ❌ **Untested**: truncated English texts on extreme DPI/sizes
+  (125% screenshot checked); other languages.
 
-### Ajouts
+### Additions
 
-- **Moteur de langue** : `g_langMode` (0 auto, 1 fr, 2 en), `g_english`,
+- **Language engine**: `g_langMode` (0 auto, 1 fr, 2 en), `g_english`,
   `T(fr, en)`, `ResolveEnglish` (`GetUserDefaultUILanguage`/`LANG_FRENCH`),
-  `LoadLanguageFromRegistry` (`Language` dans HKCU). Tables localisées
-  `kLevelNames` / `kLevelInlineNames` / `kLevelSegmentNames` et
-  `kSettingLabels` (mêmes indexations qu'avant).
-- **Interface** : carte **Langue** (`Auto` / `FR` / `EN`, sous-titre
-  « Français (choix manuel) » / « Anglais (choix manuel) » / « Suit la langue
-  de Windows » et équivalents anglais), appliquée à chaud : titre de fenêtre,
-  textes peints, segments, noms accessibles de tous les contrôles, infobulle
-  et menu tray, dialogues d'export/import et messages thémés, erreurs.
-- **CLI** : `language auto|fr|en`, aide `help` traduite, `status` avec ligne
-  `Langue`/`Language`, tous les messages/erreurs/prompts/preview et
-  `selfcheck` traduits ; `export`/`import` incluent la clé `Language`
-  (aperçu, sélection, validation 0..2).
-- Documentation (`README.md`) : fonctionnalité, commande, fonctionnement,
-  limites et clé d'export.
+  `LoadLanguageFromRegistry` (`Language` in HKCU). Localized tables
+  `kLevelNames` / `kLevelInlineNames` / `kLevelSegmentNames` and
+  `kSettingLabels` (same indexes as before).
+- **UI**: **Language** card (`Auto` / `FR` / `EN`, subtitle
+  "Français (choix manuel)" / "Anglais (choix manuel)" / "Suit la langue
+  de Windows" and English equivalents), applied live: window title,
+  painted texts, segments, accessible names of all controls, tooltip
+  and tray menu, export/import dialogs and themed messages, errors.
+- **CLI**: `language auto|fr|en`, translated `help`, `status` with
+  `Langue`/`Language` line, all messages/errors/prompts/preview and
+  `selfcheck` translated; `export`/`import` include the `Language` key
+  (preview, selection, validation 0..2).
+- Documentation (`README.md`): feature, command, operation,
+  limitations and export key.
 
-### Tests effectués
+### Tests performed
 
-- CLI : `language en` → sortie anglaise ; `status` anglais (Capot/Lid,
-  clavier interne, seuils, minuteur, souris, mode manuel, thème, langue,
-  autostart) ; `help` anglais ; erreurs anglaises (`Invalid delay ...`) ;
-  `language auto` → `Langue : auto (français)` sur Windows français ;
-  `language fr`/`en` ; `export` contient `Language=2` et l'en-tête anglais ;
-  `import --dry-run` anglais puis français après `language fr` ; erreur
-  d'import anglaise (`Invalid value for TimerSeconds ...`).
-- GUI : bascules par clic sur les segments — `French language` →
-  `Language=1`, titre français, nom accessible « Suivi écran → clavier
-  (activé) » ; `Langue anglaise` → `Language=2`, titre anglais, nom
-  « Screen → keyboard sync (on) » ; `Language auto` → `Language=0`, retour au
-  français (Windows français) ; capture d'écran complète en anglais contrôlée
-  (aucune troncature).
-- Dialogue d'import en anglais (fichier `TimerSeconds=25`) : titre
-  `BacklightSync — Import settings`, ligne `Inactivity delay [TimerSeconds] :
-  30 s → 25 s`, boutons `Deselect all` / `Import selected` / `Cancel`,
-  hauteur adaptée à 1 ligne (capture), message de succès anglais, import
-  appliqué (`TimerSeconds=25`, clavier niveau 2).
-- Configuration utilisateur restaurée en fin de tests.
+- CLI: `language en` → English output; English `status` (Capot/Lid,
+  internal keyboard, thresholds, timer, mouse, manual mode, theme, language,
+  autostart); English `help`; English errors (`Invalid delay ...`);
+  `language auto` → `Langue : auto (français)` on French Windows;
+  `language fr`/`en`; `export` contains `Language=2` and the English header;
+  `import --dry-run` in English then French after `language fr`; import
+  error in English (`Invalid value for TimerSeconds ...`).
+- GUI: toggles by clicking segments — `French language` →
+  `Language=1`, French title, accessible name "Suivi écran → clavier
+  (activé)"; `Langue anglaise` → `Language=2`, English title, name
+  "Screen → keyboard sync (on)"; `Language auto` → `Language=0`, back to
+  French (French Windows); full screenshot in English checked
+  (no truncation).
+- Import dialog in English (file `TimerSeconds=25`): title
+  `BacklightSync — Import settings`, line `Inactivity delay [TimerSeconds] :
+  30 s → 25 s`, buttons `Deselect all` / `Import selected` / `Cancel`,
+  height adapted to 1 line (screenshot), English success message, import
+  applied (`TimerSeconds=25`, keyboard level 2).
+- User configuration restored at end of tests.
 
-## 2026-12-21 — Gestion du clavier suspendue capot fermé
+## 2026-12-21 — Keyboard management suspended when lid closed
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Limite ouverte** : la fermeture physique du capot n'a pas été testée
-  (test par simulation interne temporaire du message de capot, code retiré
-  avant la compilation finale) ; couvercle ouvert validé par la sonde réelle.
-- ⚠️ **Limite ouverte** : si Windows ne fournit pas d'état de capot (pas de
-  dispositif capot ou notification perdue), le capot est considéré ouvert ;
-  comportement non testé en session verrouillée / hibernation.
-- ⚠️ **Limite ouverte** : le pilotage n'a été testé que sur le **clavier
-  interne du Lenovo IdeaPad Pro 5 16APH8 (83AR)** ; les claviers externes ne
-  sont pas gérés (EnergyDrv cible le clavier interne).
-- ❌ **Non testé** : fermeture/ouverture réelle du capot avec écran externe
-  (clamshell), autres modèles.
+- ⚠️ **Open limitation**: physically closing the lid has not been tested
+  (test via temporary internal simulation of the lid message, code removed
+  before the final build); open lid validated by the real probe.
+- ⚠️ **Open limitation**: if Windows does not provide a lid state (no lid
+  device or lost notification), the lid is considered open;
+  behavior untested in locked session / hibernation.
+- ⚠️ **Open limitation**: control has only been tested on the **internal
+  keyboard of the Lenovo IdeaPad Pro 5 16APH8 (83AR)**; external keyboards are
+  not supported (EnergyDrv targets the internal keyboard).
+- ❌ **Untested**: actual lid close/open with an external display
+  (clamshell), other models.
 
-### Ajouts
+### Additions
 
-- **Détection du capot** : `QueryLidState` (fenêtre sonde temporaire +
-  `RegisterPowerSettingNotification` sur `GUID_LIDSWITCH_STATE_CHANGE` :
-  l'état courant est délivré immédiatement) et enregistrement permanent dans
-  la fenêtre principale (`WM_POWERBROADCAST` / `PBT_POWERSETTINGCHANGE`,
-  `OnLidStateChanged`). État ajouté à `Engine` (`lidOpen`, `lidKnown`) et à
+- **Lid detection**: `QueryLidState` (temporary probe window +
+  `RegisterPowerSettingNotification` on `GUID_LIDSWITCH_STATE_CHANGE`:
+  the current state is delivered immediately) and permanent registration in
+  the main window (`WM_POWERBROADCAST` / `PBT_POWERSETTINGCHANGE`,
+  `OnLidStateChanged`). State added to `Engine` (`lidOpen`, `lidKnown`) and
   `UiState`.
-- **Gestion conditionnée** : `ApplyKbdLevel`, `EngineTick`, la programmation
-  du minuteur d'inactivité (`ScheduleNextTimer`) et `UpdateHooks` (hook
-  clavier et entrée brute souris) ne sont actifs que capot ouvert ; aucun
-  ordre `EnergyDrv` n'est envoyé capot fermé. À l'ouverture, remise à zéro du
-  compteur d'inactivité et réapplication du niveau désiré. La CLI sans
-  instance résidente vérifie aussi le capot avant toute application directe
-  du niveau clavier (`CliWriteConfigAndApply`, `brightness`).
-- **Interface** : carte État `Écran` / `Capot` (`Ouvert`/`Fermé`) / `Clavier`
-  (`Suspendu` capot fermé) / `Suivi` / `Minuteur` / `EnergyDrv clavier` ;
-  sous-titre du suivi « Écran interne fermé : gestion du clavier suspendue. » ;
-  infobulle tray « gestion suspendue (écran interne fermé) ».
-- **CLI** : `status` affiche `Capot (écran interne) : ouvert` ou
-  `fermé — gestion du clavier suspendue`, et `Clavier interne` au lieu de
+- **Gated management**: `ApplyKbdLevel`, `EngineTick`, inactivity timer
+  scheduling (`ScheduleNextTimer`) and `UpdateHooks` (keyboard hook and
+  raw mouse input) are active only when the lid is open; no `EnergyDrv`
+  command is sent when the lid is closed. On opening, the inactivity
+  counter is reset and the desired level reapplied. The CLI without a
+  resident instance also checks the lid before any direct application
+  of the keyboard level (`CliWriteConfigAndApply`, `brightness`).
+- **UI**: Status card `Écran` / `Capot` (`Ouvert`/`Fermé`) / `Clavier`
+  (`Suspendu` lid closed) / `Suivi` / `Minuteur` / `EnergyDrv clavier`;
+  tracking subtitle "Internal display closed: keyboard management suspended.";
+  tray tooltip "management suspended (internal display closed)".
+- **CLI**: `status` displays `Capot (écran interne) : ouvert` or
+  `fermé — gestion du clavier suspendue`, and `Clavier interne` instead of
   `Clavier`.
-- **Documentation** : README précise que le pilotage est testé uniquement sur
-  le clavier interne du Lenovo IdeaPad Pro 5 (83AR), et le fonctionnement du
-  verrouillage par capot.
+- **Documentation**: README specifies that control is tested only on
+  the internal keyboard of the Lenovo IdeaPad Pro 5 (83AR), and how the
+  lid lock works.
 
-### Tests effectués
+### Tests performed
 
-- Sonde réelle : fenêtre sonde Python puis `BacklightSyncCli.exe status`
-  → `Capot (écran interne) : ouvert` ; lancement GUI → état initial ouvert,
-  clavier niveau 2 (écran 40 %, plage moyenne = 2).
-- Simulation interne temporaire capot fermé (message `WM_APP+8`, retiré
-  ensuite) : clavier reste au niveau 2 ; `brightness 25` (qui aurait dû donner
-  niveau 1) → clavier reste 2 ; `level 0` (mode manuel) → registre
-  `Sync=0 Manual=0`, clavier reste 2 ; capture d'écran : sous-titre
-  « Écran interne fermé : gestion du clavier suspendue. », État `Capot Fermé`,
+- Real probe: Python probe window then `BacklightSyncCli.exe status`
+  → `Capot (écran interne) : ouvert`; GUI launch → initial state open,
+  keyboard level 2 (screen 40%, mid range = 2).
+- Temporary internal simulation of lid closed (message `WM_APP+8`, removed
+  afterward): keyboard stays at level 2; `brightness 25` (which should have given
+  level 1) → keyboard stays 2; `level 0` (manual mode) → registry
+  `Sync=0 Manual=0`, keyboard stays 2; screenshot: subtitle
+  "Internal display closed: keyboard management suspended.", Status `Capot Fermé`,
   `Clavier Suspendu`.
-- Réouverture simulée → niveau manuel 0 appliqué (clavier 0) ; `level 2` →
-  clavier 2 ; `sync on` à 25 % (plage basse = 1) → clavier 1 ; retour écran
-  40 % → clavier 2.
-- Compilation finale sans le crochet de simulation ; configuration utilisateur
-  restaurée ; application relancée.
+- Simulated reopening → manual level 0 applied (keyboard 0); `level 2` →
+  keyboard 2; `sync on` at 25% (low range = 1) → keyboard 1; back to screen
+  40% → keyboard 2.
+- Final build without the simulation hook; user configuration
+  restored; application relaunched.
 
-## 2026-12-21 — Fenêtre d'import au thème clair/sombre
+## 2026-12-21 — Import window with light/dark theme
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Corrigé — message de confirmation invisible et bloquant** : la fenêtre
-  modale `BacklightSyncMessageWindow` était créée sans `ShowWindow` ; le fil
-  principal restait bloqué dans sa boucle modale sans rien afficher (détecté au
-  test : `visible=False`). → `EnableWindow(owner, FALSE)` + `ShowWindow` +
-  `UpdateWindow` + `SetForegroundWindow` avant la boucle, restauration du
-  propriétaire après.
-- ⚠️ **Limite ouverte** : le thème est figé à l'ouverture des fenêtres modales
-  (un changement de thème par la CLI pendant qu'elles sont ouvertes n'est pas
-  répercuté).
-- ⚠️ **Limite ouverte** : les autres erreurs de l'application (échec
-  d'autostart) restent des `MessageBox` natives.
-- ❌ **Non testé** : DPI autres que 125 %, écrans multiples pour ces fenêtres.
+- ⚠️ **Fixed — invisible and blocking confirmation message**: the modal window
+  `BacklightSyncMessageWindow` was created without `ShowWindow`; the main
+  thread remained blocked in its modal loop without displaying anything (detected
+  during testing: `visible=False`). → `EnableWindow(owner, FALSE)` + `ShowWindow` +
+  `UpdateWindow` + `SetForegroundWindow` before the loop, owner restoration
+  afterward.
+- ⚠️ **Open limitation**: the theme is frozen when modal windows open
+  (a theme change via the CLI while they are open is not
+  reflected).
+- ⚠️ **Open limitation**: other application errors (autostart
+  failure) remain native `MessageBox`es.
+- ❌ **Untested**: DPI other than 125%, multiple displays for these windows.
 
-### Changements
+### Changes
 
-- **Aperçu d'import** : remplacement de la boîte de dialogue native
-  `IDD_IMPORT_PREVIEW` (contenu clair, hauteur fixe 11 lignes) par une fenêtre
-  modale dessinée en GDI+ avec `g.theme` (fond, cartes, accent, textes) et le
-  titre sombre DWM : `BacklightSyncImportWindow` (`ImportWndProc`,
-  `ShowImportDialog`, `DrawImportCheckRow`, `DrawDialogButton`). Cases à cocher
-  owner-draw avec coche accentuée, boutons owner-draw (primaire accentué),
-  hauteur dynamique selon le nombre de paramètres présents, avertissement
-  « Sélectionnez au moins un paramètre à importer. » intégré à la fenêtre
-  (plus de `MessageBox`), `Échap`/fermeture = annulation.
-- **Messages d'export/import** : fenêtre modale générique
-  `BacklightSyncMessageWindow` (`MessageWndProc`, `ShowThemedMessage`) pour
-  les confirmations et erreurs d'export/import (largeur 500 DIP, texte mesuré
-  avec `DrawText` + `DT_CALCRECT`, bouton OK owner-draw, erreurs en rouge) ;
-  remplace `ShowInfo`/`ShowError` dans ces deux flux.
-- `src\BacklightSync.rc` revient à la seule icône ; `src\Resource.h` ne garde
-  que `IDC_IMPORT_TOGGLE` et `IDC_IMPORT_ROW_BASE`.
+- **Import preview**: replacement of the native dialog
+  `IDD_IMPORT_PREVIEW` (light content, fixed height 11 lines) with a modal
+  window drawn in GDI+ with `g.theme` (background, cards, accent, texts) and
+  the dark DWM title: `BacklightSyncImportWindow` (`ImportWndProc`,
+  `ShowImportDialog`, `DrawImportCheckRow`, `DrawDialogButton`). Owner-draw checkboxes
+  with accented checkmark, owner-draw buttons (accented primary),
+  dynamic height based on the number of parameters present, warning
+  "Select at least one parameter to import." integrated into the window
+  (no more `MessageBox`), `Esc`/close = cancel.
+- **Export/import messages**: generic modal window
+  `BacklightSyncMessageWindow` (`MessageWndProc`, `ShowThemedMessage`) for
+  export/import confirmations and errors (width 500 DIP, text measured
+  with `DrawText` + `DT_CALCRECT`, owner-draw OK button, errors in red);
+  replaces `ShowInfo`/`ShowError` in these two flows.
+- `src\BacklightSync.rc` returns to the icon only; `src\Resource.h` keeps only
+  `IDC_IMPORT_TOGGLE` and `IDC_IMPORT_ROW_BASE`.
 
-### Tests effectués
+### Tests performed
 
-- Thème sombre (`GuiTheme=2`) + import : aperçu sombre (capture : fond 28/28/28,
-  cases accentuées, boutons sombres), **Tout décocher** puis **Importer la
-  sélection** → avertissement rose affiché, fenêtre maintenue ouverte ;
-  cocher `ThreshHigh` + `TimerSeconds` → import → message de confirmation
-  sombre visible (capture), registre `T=25/70`, `Timer=1/45`, autres valeurs
-  inchangées ; clic OK ferme le message.
-- Thème clair (`GuiTheme=1`) + import : aperçu clair (capture), **Annuler** →
-  fenêtre fermée, registre inchangé.
-- Export en thème sombre : dialogue d'enregistrement → fichier créé → message
-  de confirmation sombre visible et fermé par OK.
-- CLI inchangée (`--dry-run`, `--only`, `--all --yes`) ; configuration
-  utilisateur restaurée en fin de tests.
+- Dark theme (`GuiTheme=2`) + import: dark preview (screenshot: background 28/28/28,
+  accented checkboxes, dark buttons), **Deselect all** then **Import
+  selection** → pink warning displayed, window kept open;
+  check `ThreshHigh` + `TimerSeconds` → import → dark confirmation
+  message visible (screenshot), registry `T=25/70`, `Timer=1/45`, other values
+  unchanged; clicking OK closes the message.
+- Light theme (`GuiTheme=1`) + import: light preview (screenshot), **Cancel** →
+  window closed, registry unchanged.
+- Export in dark theme: save dialog → file created → dark confirmation
+  message visible and closed by OK.
+- CLI unchanged (`--dry-run`, `--only`, `--all --yes`); user configuration
+  restored at end of tests.
 
-## 2026-12-21 — Aperçu et sélection à l'import
+## 2026-12-21 — Import preview and selection
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Corrigé — `--only Clé1,Clé2` en PowerShell** : la virgule non quotée
-  est découpée en plusieurs arguments par PowerShell (`Option inconnue :
-  ThreshHigh`). → `--only` consomme désormais tous les arguments suivants
-  jusqu'à la prochaine option `--` ; `--only A,B`, `--only A B` et
-  `--only "A,B"` fonctionnent.
-- ⚠️ **Limite ouverte** : la fenêtre d'aperçu GUI est une boîte de dialogue
-  native (titre sombre, contenu clair) de hauteur fixe prévue pour 11
-  paramètres (lignes vides si le fichier en contient moins).
-- ⚠️ **Limite ouverte** : `import` interactif nécessite un terminal ou des
-  réponses piped ; pour les scripts, utiliser `--yes` avec `--only`/`--all`.
-- ❌ **Non testé** : saisie interactive dans un vrai terminal clavier (tests
-  via entrée piped) ; thème clair de la fenêtre d'aperçu.
+- ⚠️ **Fixed — `--only Key1,Key2` in PowerShell**: the unquoted comma
+  is split into multiple arguments by PowerShell (`Unknown option:
+  ThreshHigh`). → `--only` now consumes all following arguments
+  until the next `--` option; `--only A,B`, `--only A B` and
+  `--only "A,B"` work.
+- ⚠️ **Open limitation**: the GUI preview window is a native dialog
+  (dark title, light content) with a fixed height designed for 11
+  parameters (empty lines if the file contains fewer).
+- ⚠️ **Open limitation**: interactive `import` requires a terminal or piped
+  responses; for scripts, use `--yes` with `--only`/`--all`.
+- ❌ **Untested**: interactive input in a real keyboard terminal (tests
+  via piped input); light theme of the preview window.
 
-### Ajouts
+### Additions
 
-- **Modèle d'import en deux temps** (`ParseImportFile` / `ApplyImportSelection`
-  partagés GUI/CLI) : lecture + validation sans écriture, aperçu des valeurs
-  `actuelle → nouvelle` (nouvelles valeurs effectives après normalisation),
-  puis écriture des seuls paramètres sélectionnés.
-- **Interface graphique** : boîte de dialogue `IDD_IMPORT_PREVIEW`
-  (`src\BacklightSync.rc`, `src\Resource.h`, `ImportDialogProc`) après le choix
-  du fichier — une case à cocher par paramètre présent avec
-  `libellé [Clé] : actuel → nouveau`, bouton **Tout cocher / Tout décocher**,
-  boutons **Importer la sélection** / **Annuler**, refus si aucune case n'est
-  cochée, message de confirmation avec le nombre de paramètres importés.
-- **CLI** : `import <fichier>` affiche l'aperçu numéroté, propose `a`, `q` ou
-  des numéros, réaffiche les paramètres retenus puis demande confirmation
-  `[o/N]` ; options `--dry-run`/`--preview`, `--only Clé1,Clé2`,
-  `--all`, `--yes`/`-y` ; aide `help` mise à jour ; lecture clavier/pipes via
-  `CliReadLine` (`ReadConsoleW` ou `ReadFile` + UTF-8).
+- **Two-step import model** (`ParseImportFile` / `ApplyImportSelection`
+  shared by GUI/CLI): read + validate without writing, preview of
+  `current → new` values (actual new values after normalization),
+  then write only the selected parameters.
+- **GUI**: `IDD_IMPORT_PREVIEW` dialog
+  (`src\BacklightSync.rc`, `src\Resource.h`, `ImportDialogProc`) after
+  choosing the file — one checkbox per parameter present with
+  `label [Key]: current → new`, **Check all / Uncheck all** button,
+  **Import selection** / **Cancel** buttons, refusal if no box is
+  checked, confirmation message with the number of imported parameters.
+- **CLI**: `import <file>` displays the numbered preview, offers `a`, `q` or
+  numbers, redisplays the retained parameters then asks for confirmation
+  `[o/N]`; options `--dry-run`/`--preview`, `--only Key1,Key2`,
+  `--all`, `--yes`/`-y`; updated `help`; keyboard/pipe reading via
+  `CliReadLine` (`ReadConsoleW` or `ReadFile` + UTF-8).
 
-### Tests effectués
+### Tests performed
 
-- CLI (instance résidente masquée) :
-  - `--dry-run` : aperçu 11 lignes (`[n] libellé (Clé) : actuel → nouveau`),
-    exit 0, registre inchangé ;
-  - interactif piped `1 3` + `o` : seuls `SyncEnabled` et `LevelMid` changent
-    (`L=1/2/2`, clavier 2) ; `q` : annulé, exit 0 ; numéro `99` : exit 1 ;
-  - `--only TimerSeconds,ThreshHigh --yes` et `--only ManualLevel GuiTheme
-    --yes` : seules les clés citées changent ; clé inconnue ou absente du
-    fichier : exit 1 ;
-  - `--all` + `o` : 11 paramètres importés, registre et clavier mis à jour à
-    chaud ; `--all --yes` : idem sans confirmation.
-- Interface graphique (automatisée par messages/`SendKeys`) : **Importer…** →
-  fichier → dialogue d'aperçu avec 11 cases cochées et textes
-  `libellé [Clé] : actuel → nouveau`, boutons vérifiés ; **Tout décocher** →
-  bouton devient **Tout cocher** → cocher seulement `ThreshHigh` et
-  `TimerSeconds` → **Importer la sélection** → confirmation → registre
-  `T=25/70`, `Timer=1/45`, toutes les autres valeurs inchangées ; capture
-  d'écran du dialogue contrôlée.
-- Configuration utilisateur restaurée en fin de tests.
+- CLI (hidden resident instance):
+  - `--dry-run`: 11-line preview (`[n] label (Key): current → new`),
+    exit 0, registry unchanged;
+  - piped interactive `1 3` + `o`: only `SyncEnabled` and `LevelMid` change
+    (`L=1/2/2`, keyboard 2); `q`: cancelled, exit 0; number `99`: exit 1;
+  - `--only TimerSeconds,ThreshHigh --yes` and `--only ManualLevel GuiTheme`
+    `--yes`: only the listed keys change; unknown key or key absent from the
+    file: exit 1;
+  - `--all` + `o`: 11 parameters imported, registry and keyboard updated live;
+    `--all --yes`: same without confirmation.
+- GUI (automated via messages/`SendKeys`): **Import…** →
+  file → preview dialog with 11 checked boxes and texts
+  `label [Key]: current → new`, buttons verified; **Uncheck all** →
+  button becomes **Check all** → check only `ThreshHigh` and
+  `TimerSeconds` → **Import selection** → confirmation → registry
+  `T=25/70`, `Timer=1/45`, all other values unchanged; dialog
+  screenshot checked.
+- User configuration restored at end of tests.
 
-## 2026-12-21 — Export / import des paramètres
+## 2026-12-21 — Settings export / import
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Limite ouverte** : le démarrage avec Windows (`Run`) n'est pas exporté
-  (réglage propre à la machine).
-- ⚠️ **Format** : fichier texte ASCII/UTF-8 `clé=valeur` ; un fichier UTF-16
-  (Bloc-notes « Unicode ») n'est pas reconnu. Les seuils/délai hors pas de 5
-  sont arrondis par la normalisation.
-- ⚠️ **Fenêtre agrandie** : 798 DIP de haut au lieu de 721 pour la nouvelle
-  carte « Paramètres ».
-- ❌ **Non testé** : fichiers avec commentaires/espaces exotiques au-delà des
-  cas couverts (BOM UTF-8, clés inconnues, section), import depuis un autre
-  PC/compte.
+- ⚠️ **Open limitation**: launch with Windows (`Run`) is not exported
+  (machine-specific setting).
+- ⚠️ **Format**: ASCII/UTF-8 text file `key=value`; a UTF-16
+  file (Notepad "Unicode") is not recognized. Thresholds/delay not in steps of 5
+  are rounded by normalization.
+- ⚠️ **Enlarged window**: 798 DIP high instead of 721 for the new
+  "Settings" card.
+- ❌ **Untested**: files with exotic comments/spaces beyond the covered
+  cases (UTF-8 BOM, unknown keys, section), import from another
+  PC/account.
 
-### Ajouts
+### Additions
 
-- **Partagé GUI/CLI** : `ExportSettingsFile` / `ImportSettingsFile` dans
+- **Shared GUI/CLI**: `ExportSettingsFile` / `ImportSettingsFile` in
   `src\BacklightSync.cpp` — format `[BacklightSync]` + `SyncEnabled`,
   `LevelLow/Mid/High`, `ThreshLow/High`, `TimerEnabled`, `TimerSeconds`,
-  `MouseActivity`, `ManualLevel`, `GuiTheme`. L'import part de la config
-  courante, n'applique que les clés présentes, ignore les clés inconnues,
-  valide toutes les valeurs avant d'écrire (échec = aucune modification) puis
-  normalise.
-- **Interface graphique** : carte **« Paramètres »** avec boutons owner-draw
-  **« Exporter… »** / **« Importer… »** (`GetSaveFileNameW` /
-  `GetOpenFileNameW`, filtre `*.ini`), rechargement à chaud
-  (`ReloadFromRegistry`) et message de confirmation/erreur.
-- **CLI** : `export <fichier.ini>` et `import <fichier.ini>` (aide `help`
-  mise à jour) ; import avec instance résidente = rechargement à chaud,
-  sans instance = niveau clavier appliqué directement.
-- `build.cmd` : `comdlg32.lib` ajouté ; `README.md` mis à jour (commandes,
-  format, limites).
+  `MouseActivity`, `ManualLevel`, `GuiTheme`. Import starts from the current
+  config, applies only keys present, ignores unknown keys,
+  validates all values before writing (failure = no change) then
+  normalizes.
+- **GUI**: **"Settings"** card with owner-draw buttons
+  **"Export…"** / **"Import…"** (`GetSaveFileNameW` /
+  `GetOpenFileNameW`, `*.ini` filter), live reload
+  (`ReloadFromRegistry`) and confirmation/error message.
+- **CLI**: `export <file.ini>` and `import <file.ini>` (updated `help`
+  output); import with resident instance = live reload,
+  without instance = keyboard level applied directly.
+- `build.cmd`: `comdlg32.lib` added; `README.md` updated (commands,
+  format, limitations).
 
-### Tests effectués
+### Tests performed
 
-- CLI avec instance résidente (masquée) : `export` → fichier conforme
-  (12 clés + en-tête) ; modifications (`level 2`, `delay 30`, `map low 0`,
-  `threshold low 10`, `mouse off`, `theme dark`, `timer off` → registre
-  `Sync=0 T=10/60 L=0/1/2 Timer=0/30 Mouse=0 Manual=2 Theme=2`, clavier 2) ;
-  `import` du fichier → registre restauré (`Sync=1 T=25/60 L=1/1/2
-  Timer=1/15 Mouse=1 Manual=1 Theme=0`), clavier 1, écran 40 %.
-- Import partiel (`TimerSeconds=40` + clé inconnue) → seule la durée change
-  (`Timer=1/40`). Import invalide (`TimerSeconds=3`) → exit 1, message ligne 2,
-  registre inchangé. Fichier sans clé reconnue → exit 1. Fichier absent →
-  exit 1. `export` sans argument → exit 1.
-- Interface graphique (automatisée par messages/`SendKeys`) :
-  **Exporter…** ouvre « Exporter les paramètres », enregistre
-  `bs_gui_export.ini` (contenu vérifié) puis message de confirmation ;
-  modification CLI (`delay 30`, `theme dark`), **Importer…** ouvre « Importer
-  les paramètres », sélectionne le fichier → registre et interface restaurés
-  (`TimerSeconds=15`, `GuiTheme=0`, clavier 1) ; capture d'écran de la nouvelle
-  carte contrôlée.
-- Configuration utilisateur restaurée en fin de tests (minuteur 15 s, souris
-  activée, autostart, luminosité 40 %, clavier niveau 1).
+- CLI with resident instance (hidden): `export` → compliant file
+  (12 keys + header); changes (`level 2`, `delay 30`, `map low 0`,
+  `threshold low 10`, `mouse off`, `theme dark`, `timer off` → registry
+  `Sync=0 T=10/60 L=0/1/2 Timer=0/30 Mouse=0 Manual=2 Theme=2`, keyboard 2);
+  `import` of the file → registry restored (`Sync=1 T=25/60 L=1/1/2
+  Timer=1/15 Mouse=1 Manual=1 Theme=0`), keyboard 1, screen 40%.
+- Partial import (`TimerSeconds=40` + unknown key) → only the duration changes
+  (`Timer=1/40`). Invalid import (`TimerSeconds=3`) → exit 1, message line 2,
+  registry unchanged. File with no recognized key → exit 1. Missing file →
+  exit 1. `export` without argument → exit 1.
+- GUI (automated via messages/`SendKeys`):
+  **Export…** opens "Export settings", saves
+  `bs_gui_export.ini` (content checked) then confirmation message;
+  CLI change (`delay 30`, `theme dark`), **Import…** opens "Import
+  settings", selects the file → registry and UI restored
+  (`TimerSeconds=15`, `GuiTheme=0`, keyboard 1); screenshot of the new
+  card checked.
+- User configuration restored at end of tests (timer 15 s, mouse
+  enabled, autostart, brightness 40%, keyboard level 1).
 
-## 2026-12-21 — Interface en ligne de commande
+## 2026-12-21 — Command-line interface
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Corrigé — `open` depuis la CLI ne montrait pas la fenêtre** après un
-  démarrage `start` masqué : le premier appel `ShowWindow` d'un processus
-  lancé avec `STARTUPINFO.wShowWindow = SW_HIDE` restait masqué (règle
-  Windows). → `ShowWindow(hwnd, SW_HIDE)` explicite au démarrage `--tray`
-  consomme ce premier appel ; `open` affiche ensuite la fenêtre.
-- ⚠️ **Limite ouverte** : sans instance résidente, le suivi écran→clavier et
-  le minuteur ne sont pas exécutés en continu ; seuls la configuration, le
-  niveau clavier et la luminosité sont appliqués immédiatement.
-- ⚠️ **Sortie `selfcheck`** toujours en page de code ANSI (accents remplacés
-  en redirection).
-- ❌ **Non testée** : intégration `cmd.exe`/batch, autres terminaux.
+- ⚠️ **Fixed — `open` from the CLI did not show the window** after a
+  hidden `start` launch: the first `ShowWindow` call from a process
+  started with `STARTUPINFO.wShowWindow = SW_HIDE` remained hidden (Windows
+  rule). → explicit `ShowWindow(hwnd, SW_HIDE)` at `--tray` startup
+  consumes this first call; `open` then displays the window.
+- ⚠️ **Open limitation**: without a resident instance, screen→keyboard tracking
+  and the timer do not run continuously; only the configuration,
+  keyboard level and brightness are applied immediately.
+- ⚠️ **`selfcheck` output** still in ANSI code page (accents replaced
+  when redirected).
+- ❌ **Untested**: `cmd.exe`/batch integration, other terminals.
 
-### Ajouts
+### Additions
 
-- **`BacklightSyncCli.exe`** (même source compilée en `/DBACKLIGHTSYNC_CLI`,
-  sous-système console) : `status`, `start`, `open`, `quit`, `sync on|off`,
+- **`BacklightSyncCli.exe`** (same source compiled with `/DBACKLIGHTSYNC_CLI`,
+  console subsystem): `status`, `start`, `open`, `quit`, `sync on|off`,
   `mouse on|off`, `timer on|off`, `delay <5..600>`,
   `threshold low|high <0..100>`, `map low|mid|high <0|1|2>`, `level <0|1|2>`,
   `brightness [<0..100>|+N|-N]`, `theme auto|light|dark`, `autostart on|off`,
-  `selfcheck`, `help`. Codes de retour 0/1 ; sortie `WriteConsoleW` ou UTF-8
-  si redirigée.
-- **Rechargement à chaud** : la CLI écrit `HKCU` puis envoie `kMsgReload`
-  (`SendMessageTimeout` 3 s) à l'instance résidente ; `ReloadFromRegistry`
-  recharge la configuration, met à jour hooks/thème/icône et n'applique le
-  clavier que si un réglage lié au clavier a changé. `open`/`quit` utilisent
+  `selfcheck`, `help`. Return codes 0/1; `WriteConsoleW` output or UTF-8
+  if redirected.
+- **Live reload**: the CLI writes `HKCU` then sends `kMsgReload`
+  (`SendMessageTimeout` 3 s) to the resident instance; `ReloadFromRegistry`
+  reloads the configuration, updates hooks/theme/icon and only applies
+  the keyboard if a keyboard-related setting changed. `open`/`quit` use
   `kMsgShow`/`kMsgQuit`.
-- **Application directe sans instance résidente** : la CLI lit la luminosité
-  (WMI) et applique le niveau clavier (`\\.\EnergyDrv`) ; `start`/`open`
-  lancent `BacklightSync.exe` s'il n'est pas démarré.
-- `build.cmd` compile les deux exécutables ; `README.md` documente toutes les
-  commandes et le fonctionnement.
+- **Direct application without resident instance**: the CLI reads brightness
+  (WMI) and applies the keyboard level (`\\.\EnergyDrv`); `start`/`open`
+  launch `BacklightSync.exe` if it is not running.
+- `build.cmd` builds both executables; `README.md` documents all
+  commands and operation.
 
-### Tests effectués
+### Tests performed
 
-- `help`, commande inconnue (exit 1), argument invalide `delay 3` (exit 1),
-  `status` application arrêtée puis en cours (pid), `brightness` lecture.
-- `start` (fenêtre masquée, un processus), `open` (fenêtre visible),
-  `quit` (processus terminé, fenêtre détruite).
-- Instance résidente (masquée) + CLI : `level 2` → clavier 2, `level 0` → 0 ;
-  `sync on` → niveau calculé (1 à 40 %) ; `map high 1` + `brightness 65` →
-  niveau 1, `map high 2` → niveau 2 ; `threshold low 20/30`, `map low` →
-  clavier recalculé à chaud ; `delay 5`, `mouse off/on` (extinction après
-  repos, souris ignorée quand l'option est coupée, frappe qui rallume),
-  `timer off/on` ; `theme dark/light/auto` (`GuiTheme` 2/1/0) ; `autostart
-  off/on` (clé Run supprimée/recréée avec `--tray`) ; capture d'écran après
-  CLI : interface mise à jour (thème sombre, seuil 30 %, plage basse niveau 1,
-  délai 20 s, mode manuel éteint, souris activée).
-- Sans instance résidente : `level 2/0` → clavier 2/0 ; `sync on` → niveau 1 ;
-  `map mid 2` → clavier 2 ; `brightness 25` → clavier 0 (`low=0`) ;
-  `brightness 40` → clavier 2 (`mid=2`) ; `map mid 1` → clavier 1 ;
-  `open` → application visible ; `selfcheck` → exit 0.
-- Remarque : pendant les tests, une activité souris/clavier physique réelle a
-  ponctuellement rallumé le clavier pendant les phases de repos du minuteur
-  (comportement attendu) ; la logique a été revalidée avec `GetLastInputInfo`.
-- Configuration utilisateur sauvegardée puis restaurée en fin de tests.
+- `help`, unknown command (exit 1), invalid argument `delay 3` (exit 1),
+  `status` with application stopped then running (pid), `brightness` read.
+- `start` (hidden window, one process), `open` (visible window),
+  `quit` (process terminated, window destroyed).
+- Resident instance (hidden) + CLI: `level 2` → keyboard 2, `level 0` → 0;
+  `sync on` → computed level (1 at 40%); `map high 1` + `brightness 65` →
+  level 1, `map high 2` → level 2; `threshold low 20/30`, `map low` →
+  keyboard recalculated live; `delay 5`, `mouse off/on` (power-off after
+  idle, mouse ignored when the option is off, keypress turns it back on),
+  `timer off/on`; `theme dark/light/auto` (`GuiTheme` 2/1/0); `autostart
+  off/on` (Run key deleted/recreated with `--tray`); screenshot after
+  CLI: UI updated (dark theme, threshold 30%, low range level 1,
+  delay 20 s, manual mode off, mouse enabled).
+- Without resident instance: `level 2/0` → keyboard 2/0; `sync on` → level 1;
+  `map mid 2` → keyboard 2; `brightness 25` → keyboard 0 (`low=0`);
+  `brightness 40` → keyboard 2 (`mid=2`); `map mid 1` → keyboard 1;
+  `open` → visible application; `selfcheck` → exit 0.
+- Note: during testing, real physical mouse/keyboard activity occasionally
+  turned the keyboard back on during the timer's idle phases
+  (expected behavior); the logic was revalidated with `GetLastInputInfo`.
+- User configuration saved then restored at end of tests.
 
-## 2026-12-21 — Remerciements dans la documentation
+## 2026-12-21 — Acknowledgments in documentation
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- Aucun changement de code ; documentation seule (pas de recompilation).
+- No code changes; documentation only (no rebuild).
 
 ### Documentation
 
-- `README.md` : section **« Remerciements »** (gonwan/ideapad-keyboard-backlight,
-  pilote Linux `ideapad-laptop` / Rong Zhang, Pillow).
+- `README.md`: **"Acknowledgments"** section (gonwan/ideapad-keyboard-backlight,
+  Linux driver `ideapad-laptop` / Rong Zhang, Pillow).
 
-## 2026-12-21 — Optimisation CPU et mémoire
+## 2026-12-21 — CPU and memory optimization
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Limite ouverte** : le suivi de luminosité repose sur les événements WMI
-  (`__InstanceModificationEvent WITHIN 1`) ; le repli en interrogation toutes
-  les 1 s si l'abonnement échoue n'est pas testé en conditions réelles.
-- ⚠️ **Mesure** : quantum du compteur processeur Windows (~15,6 ms) ; « 0 ms
-  sur 50 s » = moins d'un quantum, pas une mesure à la microseconde près.
-- ⚠️ **Abonnement WMI** : ajoute des threads système de notification (6 à 8
-  threads affichés selon l'instant) sans coût processeur mesurable.
-- ❌ **Non testé** : comportement prolongé (heures) de l'abonnement WMI, veille
-  longue durée.
+- ⚠️ **Open limitation**: brightness tracking relies on WMI events
+  (`__InstanceModificationEvent WITHIN 1`); fallback to 1 s polling if
+  subscription fails is untested in real-world conditions.
+- ⚠️ **Measurement**: Windows CPU counter quantum (~15.6 ms); "0 ms
+  over 50 s" = less than one quantum, not a microsecond-accurate measurement.
+- ⚠️ **WMI subscription**: adds system notification threads (6 to 8
+  threads displayed depending on the moment) with no measurable CPU cost.
+- ❌ **Untested**: prolonged behavior (hours) of the WMI subscription, long
+  sleep.
 
-### Changements
+### Changes
 
-- **Luminosité événementielle** : abonnement WMI aux modifications de
-  `WmiMonitorBrightness` (réception sur thread WMI, valeur déposée par
-  `InterlockedExchange` + message posté) au lieu d'une requête WQL par seconde
-  dans le processus ; resynchronisation toutes les 30 s ; repli automatique en
-  interrogation 1 s si `ExecNotificationQueryAsync` échoue ou signale une
-  erreur (`SetStatus`).
-- **Timer dynamique** : plus de tick périodique de 500 ms. Un `SetTimer` unique
-  est reprogrammé sur la prochaine échéance utile (fin du délai d'inactivité,
-  contrôle thème 10 s, resync WMI 30 s) ; le réveil après extinction par le
-  minuteur passe par `kMsgActivity` posté par le hook clavier ou `WM_INPUT`.
-- **Thème** : `GuiTheme` n'est plus relu dans le registre en boucle
-  (`g.themeMode` en mémoire, mis à jour au clic) ; `WM_SETTINGCHANGE` reste
-  immédiat, contrôle de secours toutes les 10 s au lieu de 500 ms.
-- **Rafraîchissement** : comparaison d'une structure `UiState` d'entiers (sans
-  allocation) au lieu de construire une chaîne d'état à chaque tick ; mise à
-  jour des libellés, de l'infobulle et des contrôles uniquement en cas de
-  changement réel.
-- **Souris** : remplacement du hook global `WH_MOUSE_LL` par l'entrée brute
-  `RegisterRawInputDevices` (`RIDEV_INPUTSINK`, `WM_INPUT`), enregistrée
-  uniquement si minuteur + option souris actifs ; hook clavier
-  `WH_KEYBOARD_LL` installé seulement si le minuteur est actif.
-- **Mémoire** : libération des pages résidentes (`SetProcessWorkingSetSize`)
-  au masquage de la fenêtre (X) et au démarrage en `--tray`.
+- **Event-driven brightness**: WMI subscription to changes of
+  `WmiMonitorBrightness` (received on WMI thread, value stored via
+  `InterlockedExchange` + posted message) instead of a WQL request per second
+  in the process; resynchronization every 30 s; automatic fallback to
+  1 s polling if `ExecNotificationQueryAsync` fails or reports an error
+  (`SetStatus`).
+- **Dynamic timer**: no more periodic 500 ms tick. A single `SetTimer`
+  is rescheduled for the next useful deadline (end of inactivity delay,
+  10 s theme check, 30 s WMI resync); wake-up after timer power-off
+  goes through `kMsgActivity` posted by the keyboard hook or `WM_INPUT`.
+- **Theme**: `GuiTheme` is no longer re-read from the registry in a loop
+  (`g.themeMode` in memory, updated on click); `WM_SETTINGCHANGE` remains
+  immediate, fallback check every 10 s instead of 500 ms.
+- **Refresh**: comparison of a `UiState` struct of integers (no
+  allocation) instead of building a status string on every tick; labels,
+  tooltip and controls updated only when there is an actual
+  change.
+- **Mouse**: replacement of the global `WH_MOUSE_LL` hook with raw input
+  `RegisterRawInputDevices` (`RIDEV_INPUTSINK`, `WM_INPUT`), registered
+  only if timer + mouse option are active; keyboard hook
+  `WH_KEYBOARD_LL` installed only if the timer is active.
+- **Memory**: release of resident pages (`SetProcessWorkingSetSize`)
+  when hiding the window (X) and at `--tray` startup.
 
-### Mesures (IdeaPad Pro 5 16APH8, fenêtre en tray, config 30 s / souris)
+### Measurements (IdeaPad Pro 5 16APH8, window in tray, config 30 s / mouse)
 
-| Indicateur | Avant | Après |
+| Metric | Before | After |
 |---|---|---|
-| CPU sur 30 s (processus) | 171,9 ms (~0,57 % d'un cœur) | 0 ms mesuré (< 1 quantum) |
-| CPU sur 20 s suivantes | — | 0 ms mesuré |
-| CPU au démarrage (à t+3 s) | 125 ms | 78 ms |
-| Working set caché | 22,9 MB | 3,2 MB (1,1 MB après un X→tray) |
-| Mémoire privée | 3,34 MB | 2,48 MB |
+| CPU over 30 s (process) | 171.9 ms (~0.57% of one core) | 0 ms measured (< 1 quantum) |
+| CPU over the next 20 s | — | 0 ms measured |
+| CPU at startup (at t+3 s) | 125 ms | 78 ms |
+| Hidden working set | 22.9 MB | 3.2 MB (1.1 MB after an X→tray) |
+| Private memory | 3.34 MB | 2.48 MB |
 | Handles | 249 | 209 |
 
-### Tests effectués
+### Tests performed
 
-- `--selfcheck` : exit 0, 11/11 OK.
-- Événements de luminosité (minuteur désactivé) : 65 % → niveau 2, 25 % → 0,
-  40 % → 1, 50 % → 1, 40 % → 1 (mise à jour en ≤ ~2 s).
-- Minuteur 5 s : repos → niveau 0 ; souris simulée (`mouse_event`, entrée brute)
-  → niveau 1 ; repos → niveau 0 ; frappe simulée → niveau 1.
-- Interface : bascule thème clair/auto (`GuiTheme` 1/0), interrupteurs souris
-  et minuteur (`MouseActivity` 1/0, `TimerEnabled` 1/0), capture d'écran
-  contrôlée ; X → fenêtre masquée, processus vivant, working set 20,5 → 1,1 MB ;
-  réouverture → visible (5,1 MB).
-- Non-régression : configuration utilisateur sauvegardée puis restaurée après
-  les tests (minuteur 10 s, souris activée), luminosité écran 40 %, clavier
-  niveau 1.
+- `--selfcheck`: exit 0, 11/11 OK.
+- Brightness events (timer disabled): 65% → level 2, 25% → 0,
+  40% → 1, 50% → 1, 40% → 1 (updated in ≤ ~2 s).
+- 5 s timer: idle → level 0; simulated mouse (`mouse_event`, raw input)
+  → level 1; idle → level 0; simulated keypress → level 1.
+- UI: light/auto theme toggle (`GuiTheme` 1/0), mouse and timer
+  switches (`MouseActivity` 1/0, `TimerEnabled` 1/0), screenshot
+  checked; X → window hidden, process alive, working set 20.5 → 1.1 MB;
+  reopening → visible (5.1 MB).
+- Non-regression: user configuration saved then restored after
+  the tests (timer 10 s, mouse enabled), screen brightness 40%, keyboard
+  level 1.
 
-## 2026-12-21 — Prise en compte de l'activité souris
+## 2026-12-21 — Mouse activity support
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Limite ouverte** : le hook souris global ajoute un appel par événement
-  souris de la session ; effet non mesuré sur souris 1000 Hz.
-- ❌ **Non testé** : souris à très haute fréquence, sessions RDP/verrouillées.
+- ⚠️ **Open limitation**: the global mouse hook adds one call per mouse event
+  in the session; effect not measured on 1000 Hz mice.
+- ❌ **Untested**: very high-frequency mice, RDP/locked sessions.
 
-### Ajouts
+### Additions
 
-- Option **« La souris compte comme activité »** dans la carte « Minuteur
-  d'extinction » (activée par défaut, réglage `MouseActivity` dans HKCU) :
-  hook global `WH_MOUSE_LL` ; mouvements, clics et molette remettent le
-  compteur d'inactivité à zéro et rallument le clavier, y compris après une
-  extinction par le minuteur.
-- Carte « Minuteur d'extinction » agrandie (150 DIP au lieu de 114, fenêtre
-  721 DIP de haut) ; sous-titre adapté (« sans frappe ni souris » ou « sans
-  frappe »).
-- `--selfcheck` : 10 assertions (défauts minuteur + souris comprises).
+- **"Mouse counts as activity"** option in the "Power-off timer"
+  card (enabled by default, `MouseActivity` setting in HKCU):
+  global `WH_MOUSE_LL` hook; movements, clicks and wheel reset the
+  inactivity counter to zero and turn the keyboard back on, including after a
+  timer power-off.
+- "Power-off timer" card enlarged (150 DIP instead of 114, window
+  721 DIP high); subtitle adapted ("without keypress or mouse" or "without
+  keypress").
+- `--selfcheck`: 10 assertions (timer + mouse defaults included).
 
-### Tests effectués
+### Tests performed
 
-- `MouseActivity=1`, `TimerSeconds=5` : clavier niveau 1 → éteint (niveau 0)
-  après 5 s de repos → mouvement de souris simulé (`mouse_event`) → niveau 1.
-- Option désactivée via l'interrupteur (`MouseActivity=0`) : repos → niveau 0 ;
-  mouvement de souris → reste niveau 0 ; frappe clavier simulée → niveau 1.
-- Réactivation de l'option : `MouseActivity=1`, clavier niveau 1.
-- `--selfcheck` : exit 0, 10/10 OK ; capture d'écran du thème sombre contrôlée
-  (sous-titre non tronqué).
+- `MouseActivity=1`, `TimerSeconds=5`: keyboard level 1 → off (level 0)
+  after 5 s idle → simulated mouse movement (`mouse_event`) → level 1.
+- Option disabled via the switch (`MouseActivity=0`): idle → level 0;
+  mouse movement → stays level 0; simulated keyboard keypress → level 1.
+- Option re-enabled: `MouseActivity=1`, keyboard level 1.
+- `--selfcheck`: exit 0, 10/10 OK; dark theme screenshot checked
+  (subtitle not truncated).
 
-## 2026-12-21 — Version initiale
+## 2026-12-21 — Initial version
 
-### ⚠️ Erreurs et problèmes
+### ⚠️ Errors and issues
 
-- ⚠️ **Corrigé — réglage de la luminosité de l'écran sans effet** : l'appel COM
-  WMI `WmiSetBrightness` déclenché dans `BN_CLICKED` échouait en
-  `0x8001010D` (`RPC_E_CANTCALLOUT_ININPUTSYNCCALL`) lors d'un clic envoyé par
-  message synchronisé. → L'écriture est différée par message posté
-  (`kMsgApplyBrightness`) et utilise la valeur en attente comme base des clics
-  rapprochés.
-- ⚠️ **Corrigé — sous-titre tronqué** dans la carte « Clavier (mode manuel) »
-  (texte raccourci en « Utilisé quand le suivi est désactivé. »).
-- ⚠️ **Limite ouverte** : sortie `--selfcheck` en ANSI (accents perdus en
-  redirection).
+- ⚠️ **Fixed — screen brightness adjustment having no effect**: the WMI COM
+  call `WmiSetBrightness` triggered in `BN_CLICKED` failed with
+  `0x8001010D` (`RPC_E_CANTCALLOUT_ININPUTSYNCCALL`) when a click was sent by
+  synchronous message. → The write is deferred via posted message
+  (`kMsgApplyBrightness`) and uses the pending value as the base for rapid
+  clicks.
+- ⚠️ **Fixed — truncated subtitle** in the "Keyboard (manual mode)" card
+  (text shortened to "Used when tracking is disabled.").
+- ⚠️ **Open limitation**: `--selfcheck` output in ANSI (accents lost when
+  redirected).
 
-### Ajouts
+### Additions
 
-- Application Win32/GDI+ (`bin\BacklightSync.exe`) : suivi écran → clavier par
-  seuils (défaut 25 / 60 %, niveaux 0 / 1 / 2), réglage direct de la luminosité
-  écran (−/+ 5 %), mode manuel clavier, minuteur d'inactivité (5–600 s, pas de
-  5 s), démarrage avec Windows, thème Auto/Clair/Sombre et accent système, DPI
-  par moniteur, mémorisation de la position.
-- Icône de zone de notification : clic gauche = ouvrir, clic droit = menu
-  (Ouvrir, Suivi, Minuteur, Luminosité écran 25/50/75/100 %, Rétroéclairage
-  clavier, Quitter) ; fermeture de la fenêtre = reste en tray ; instance
-  unique ; ré-ajout de l'icône après redémarrage d'explorer (`TaskbarCreated`).
-- `--selfcheck` : 9 assertions de logique (mapping, normalisation des seuils,
-  bornes du délai) + sonde matérielle en lecture seule.
-- Icône `assets\appicon.png` + `src\BacklightSync.ico`, outil
+- Win32/GDI+ application (`bin\BacklightSync.exe`): screen → keyboard tracking by
+  thresholds (default 25 / 60%, levels 0 / 1 / 2), direct screen brightness
+  adjustment (−/+ 5%), manual keyboard mode, inactivity timer (5–600 s, step
+  5 s), launch with Windows, Auto/Light/Dark theme and system accent, per-monitor
+  DPI, position remembered.
+- Notification area icon: left click = open, right click = menu
+  (Open, Tracking, Timer, Screen brightness 25/50/75/100%, Keyboard
+  backlight, Quit); closing the window = stays in tray; single
+  instance; re-adding the icon after Explorer restart (`TaskbarCreated`).
+- `--selfcheck`: 9 logic assertions (mapping, threshold normalization,
+  delay bounds) + read-only hardware probe.
+- `assets\appicon.png` icon + `src\BacklightSync.ico`, tool
   `tools\make_icon.py`, `build.cmd`, `README.md`, `.gitignore`, `LICENSE`.
 
-### Tests effectués
+### Tests performed
 
-- `--selfcheck` : exit 0, 9/9 assertions OK ; sonde WMI = 40 % ; sonde
-  EnergyDrv = capability `0x7`, niveau 1.
-- Interface : captures thème sombre et thème clair (DPI 125 %), bascule
-  `Clair`/`Auto` (`GuiTheme` 1 puis 0).
-- Correspondance réelle : clics −/+ luminosité (40 → 25 → 20 %, clavier
-  niveau 0 ; 20 → 30 → 65 %, clavier niveau 1 puis 2 ; seuils et niveaux
-  modifiés → clavier 2/1/0 conformes) ; changement externe de la luminosité
-  (WMI direct 65 % → niveau 2, 25 % → niveau 0, 40 % → niveau 1).
-- Minuteur : `TimerSeconds=5`, clavier éteint après 5 s de repos (niveau 0,
-  état « Éteint (minuteur) »), rallumé à la frappe simulée (niveau 1).
-- Mode manuel : suivi désactivé → niveaux 2 puis 1 appliqués ; suivi réactivé
-  → niveau calculé restauré.
-- Réglages : délai ±5 s, minuteur on/off, clé Run `--tray` créée puis
-  supprimée, clavier en mode manuel depuis le menu tray (`SyncEnabled=0`).
-- Fenêtre : X = masquée et processus vivant ; `--tray` = masquée au
-  démarrage ; 2e exécution = fenêtre rouverte, un seul processus ; menu tray
-  « Quitter » = sortie propre et position sauvegardée (`GuiX=300`, `GuiY=200`).
-- Réinitialisation après tests : `HKCU\Software\BacklightSync` supprimée,
-  clé Run absente, luminosité écran 40 %, clavier niveau 1.
+- `--selfcheck`: exit 0, 9/9 assertions OK; WMI probe = 40%; EnergyDrv
+  probe = capability `0x7`, level 1.
+- UI: dark theme and light theme screenshots (125% DPI), toggle
+  `Clair`/`Auto` (`GuiTheme` 1 then 0).
+- Real correspondence: −/+ brightness clicks (40 → 25 → 20%, keyboard
+  level 0; 20 → 30 → 65%, keyboard level 1 then 2; thresholds and levels
+  changed → keyboard 2/1/0 consistent); external brightness change
+  (direct WMI 65% → level 2, 25% → level 0, 40% → level 1).
+- Timer: `TimerSeconds=5`, keyboard off after 5 s idle (level 0,
+  state "Off (timer)"), turned back on by simulated keypress (level 1).
+- Manual mode: tracking disabled → levels 2 then 1 applied; tracking re-enabled
+  → computed level restored.
+- Settings: delay ±5 s, timer on/off, Run key `--tray` created then
+  deleted, keyboard in manual mode from tray menu (`SyncEnabled=0`).
+- Window: X = hidden and process alive; `--tray` = hidden at
+  startup; 2nd run = window reopened, single process; tray menu
+  "Quit" = clean exit and position saved (`GuiX=300`, `GuiY=200`).
+- Reset after tests: `HKCU\Software\BacklightSync` deleted,
+  Run key absent, screen brightness 40%, keyboard level 1.

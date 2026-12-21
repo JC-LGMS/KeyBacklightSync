@@ -1,9 +1,8 @@
-# Sorties de compilation
+# Build intermediates (prebuilt executables in bin/ are tracked)
 build/
-bin/
 *.new
 
-# Visual Studio / divers
+# Visual Studio / misc
 .vs/
 *.user
 *.obj
