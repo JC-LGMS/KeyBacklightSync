@@ -1,4 +1,6 @@
-# BacklightSync project instructions
+# Instructions du projet BacklightSync
 
-- Every new feature must be available both in the graphical interface (`BacklightSync.exe`, window and notification-area icon) and on the command line (`BacklightSyncCli.exe`, command added to the `help` output), with `README.md` and `CHANGELOG.md` updated.
-- Test both paths (graphical interface and CLI) before shipping.
+Français | [English](AGENTS.en.md)
+
+- Toute nouvelle fonctionnalité doit être disponible à la fois dans l'interface graphique (`BacklightSync.exe`, fenêtre et icône de zone de notification) et en ligne de commande (`BacklightSyncCli.exe`, commande ajoutée à l'aide `help`), avec `README.md` et `CHANGELOG.md` mis à jour.
+- Tester les deux chemins (interface graphique et CLI) avant de livrer.

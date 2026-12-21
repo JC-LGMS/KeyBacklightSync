@@ -1,0 +1,340 @@
+# BacklightSync
+
+[Français](README.md) | English
+
+Keyboard backlight synchronized with the internal screen brightness, an
+inactivity back-off timer and a notification-area icon, for Lenovo IdeaPad
+laptops under Windows 11. Developed and tested on an IdeaPad Pro 5 16APH8
+(83AR): keyboard backlight control has been validated **only on the internal
+keyboard of this model** (external USB or Bluetooth keyboards are not driven
+by `EnergyDrv`).
+
+## Features
+
+- **Screen → keyboard sync**: reads the internal screen brightness and applies
+  one of 3 hardware keyboard levels (Off, Level 1, Level 2) according to 3
+  configurable ranges. Defaults: ≤ 25 % → off, 25–60 % → level 1,
+  > 60 % → level 2.
+- **Native Win32/GDI+ graphical interface** following the principles of
+  SoundIconHider: `Auto` / `Light` / `Dark` theme with the Windows accent
+  color, per-monitor DPI awareness, position memory, per-user settings in
+  `HKCU`, no administrator rights required. The window is resizable and shows
+  a vertical scrollbar when the screen is shorter than its default height
+  (865 DIP).
+- **Direct internal screen brightness control** (− / + in 5 % steps) and
+  **manual keyboard backlight selection** (used when sync is disabled).
+- **Back-off timer**: turns the keyboard off after a configurable delay
+  without keystrokes (5 to 600 s, 5 s steps) and turns it back on at the first
+  key press. The **“Mouse counts as activity”** option (enabled by default)
+  makes mouse movement, clicks and wheel events reset the timer and turn the
+  keyboard back on as well.
+- **Management suspended when the internal screen is closed**: keyboard
+  backlight management is only active while the lid is open. When the lid is
+  closed, management stops (keyboard/mouse hooks removed, no command sent to
+  the keyboard); when it is reopened, the level matching the current settings
+  is applied again. The lid state is shown in the interface (Status card:
+  `Lid` / `Keyboard: Suspended`, sync subtitle) and by
+  `BacklightSyncCli.exe status`.
+- **Notification-area icon**: left click = open the window; right click = menu
+  (Open, Screen → keyboard sync, Back-off timer, Screen brightness
+  25/50/75/100 %, Keyboard backlight Off/Level 1/Level 2, Quit). Closing the
+  window (X) leaves the app in the notification area.
+- **Start with Windows** (`HKCU\...\Run` with `--tray`), single instance
+  (a second launch reopens the existing window).
+- **French / English multilingual UI**: `Auto` / `FR` / `EN` selector in the
+  **Language** card (`Language` in HKCU),
+  `BacklightSyncCli.exe language auto|fr|en` command, and the `Language` key
+  included in export/import. `Auto` follows the Windows display language.
+  Changes are applied live to the window, notification icon, export/import
+  dialogs and CLI output.
+- **Everything is available from the command line** through
+  `BacklightSyncCli.exe` (console): status, open/quit, toggles, thresholds,
+  ranges, levels, screen brightness, theme, language, start with Windows,
+  export/import, self-check.
+- **Settings export / import** to a plain-text `.ini` file (buttons
+  “Export…” / “Import…” in the **Settings** card of the interface, or CLI
+  `export` / `import` commands). Import first shows a preview (current value →
+  new value) and lets you choose which settings to import before confirming.
+
+## Usage
+
+```powershell
+cd bin
+
+.\BacklightSync.exe              # GUI + notification-area icon
+.\BacklightSync.exe --tray       # start directly in the notification area
+.\BacklightSync.exe --selfcheck  # self-check (logic + read-only hardware probe)
+```
+
+Choosing a level in “Keyboard backlight” from the tray menu switches to manual
+mode (`SyncEnabled=0`); enabling “Screen → keyboard sync” turns sync back on.
+In the **Settings** card of the window, **Export…** opens the save dialog
+(`*.ini`); **Import…** chooses a file and then shows a window listing every
+setting present in the file with its current and new value
+(`current → new`), checkboxes (all checked by default, **Select all / Deselect
+all** button) and the **Import selected** / **Cancel** buttons. Only checked
+settings are applied. The preview window, confirmation message and
+export/import errors are drawn with the current theme (dark or light) and
+accent color, like the main window; the window height adapts to the number of
+settings present, and selecting no checkbox shows a warning inside the window.
+
+### Command line (`BacklightSyncCli.exe`)
+
+```powershell
+cd bin
+
+.\BacklightSyncCli.exe status
+.\BacklightSyncCli.exe start                     # start in the notification area
+.\BacklightSyncCli.exe open                      # open the window (or start the app)
+.\BacklightSyncCli.exe quit
+
+.\BacklightSyncCli.exe sync on|off               # screen → keyboard sync
+.\BacklightSyncCli.exe mouse on|off              # mouse counts as activity
+.\BacklightSyncCli.exe timer on|off              # back-off timer
+.\BacklightSyncCli.exe delay 15                  # inactivity delay (5 to 600 s, 5 s steps)
+.\BacklightSyncCli.exe threshold low 30          # low or high threshold (0 to 100 %, 5 % steps)
+.\BacklightSyncCli.exe threshold high 60
+.\BacklightSyncCli.exe map low|mid|high 0|1|2    # keyboard level for each range
+.\BacklightSyncCli.exe level 2                   # manual level (disables sync, like the tray menu)
+.\BacklightSyncCli.exe brightness                # read internal screen brightness
+.\BacklightSyncCli.exe brightness 45             # set absolute value (0 to 100)
+.\BacklightSyncCli.exe brightness +5             # or relative (+N / -N)
+.\BacklightSyncCli.exe theme auto|light|dark     # interface theme
+.\BacklightSyncCli.exe language auto|fr|en       # language (auto = Windows language)
+.\BacklightSyncCli.exe autostart on|off          # start with Windows
+.\BacklightSyncCli.exe export C:\path\BacklightSync.ini
+.\BacklightSyncCli.exe import C:\path\BacklightSync.ini --dry-run   # preview only
+.\BacklightSyncCli.exe import C:\path\BacklightSync.ini             # preview, choice, confirmation
+.\BacklightSyncCli.exe import C:\path\BacklightSync.ini --all --yes
+.\BacklightSyncCli.exe import C:\path\BacklightSync.ini --only TimerSeconds,ThreshHigh --yes
+.\BacklightSyncCli.exe selfcheck
+.\BacklightSyncCli.exe help
+```
+
+`import` always shows the numbered preview (`[n] label (Key): current → new`),
+then:
+- interactively: asks for `a` (all), `q` (cancel) or numbers separated by
+  spaces/commas, lists the selected settings again, then asks for confirmation
+  `[y/N]`;
+- with `--only Key1,Key2` (or several arguments after `--only`): keeps only
+  those keys, then asks for confirmation unless `--yes` is given;
+- with `--all`: selects everything, then asks for confirmation unless `--yes`
+  is given;
+- with `--yes` / `-y` alone: imports everything without confirmation;
+- with `--dry-run` / `--preview`: also validates `--only` / `--all`, shows the
+  preview (and the selected settings when specified) then stops without
+  writing anything.
+
+- If `BacklightSync.exe` is running, every setting is applied live in the
+  resident instance (interface, notification icon and hardware updated
+  immediately).
+- If it is not running, the CLI saves the setting in `HKCU` and immediately
+  applies the corresponding keyboard level (or screen brightness); continuous
+  sync and the timer only start when the app is launched (`start`, `open` or
+  start with Windows).
+- Return codes: `0` success, `1` error (invalid command/argument, hardware
+  unavailable, write failed). UTF-8 / Unicode output.
+
+## How it works
+
+- **Screen brightness**: WMI `root\wmi`. The process subscribes to
+  `__InstanceModificationEvent WITHIN 1 WHERE TargetInstance ISA
+  'WmiMonitorBrightness'` events: the WMI service monitors and only wakes the
+  app when the value changes (simple resync every 5 min, fallback to 1 s
+  polling if the subscription fails). Setting through
+  `WmiMonitorBrightnessMethods.WmiSetBrightness`, deferred via a posted
+  message (an outgoing COM call is not allowed during an incoming
+  input/synchronization Windows call).
+- **Keyboard backlight**: `\\.\EnergyDrv` interface of the Lenovo ACPI Virtual
+  Power Controller driver (`ACPIVPC`), IOCTL `0x83102144`, values `0x00033`
+  (off), `0x10033` (level 1), `0x20033` (level 2), based on gonwan's
+  reverse engineering (`ideapad-keyboard-backlight`). Read-only probe:
+  capability `0x01` / status `0x32`. The EC “auto” mode (`0x30033`) is not
+  exposed: it depends on an ambient light sensor missing on this model (ToF
+  only).
+- **Timer**: global keyboard hook `WH_KEYBOARD_LL` (only while the timer is
+  enabled) and raw mouse input `RegisterRawInputDevices` (`RIDEV_INPUTSINK`,
+  `WM_INPUT` messages, without a global mouse hook; only when the timer and
+  `MouseActivity` are enabled). A single dynamic timer (`SetTimer`
+  reprogrammed on each change) only wakes the thread for the inactivity
+  deadline, the theme fallback check (60 s) or the WMI resync (5 min) — no
+  periodic tick. Any action in the interface or tray menu also resets the
+  counter and turns the keyboard back on. If the keyboard hook cannot be
+  installed, automatic back-off by the timer is suspended (so the keyboard is
+  not left off with no way to turn it back on), the interface reports it, and
+  installation is retried every 5 s; raw mouse input registration is also
+  retried if it fails.
+- **Lazy interface creation**: when started with `--tray`, the hidden window
+  creates no brush, fonts or 32 child controls; they are only built when the
+  window is first opened (`EnsureGuiCreated`), which reduces CPU, resident
+  memory and GDI/USER objects while running silently in the notification area.
+- **Lid / internal screen**: power notification
+  `GUID_LIDSWITCH_STATE_CHANGE` (`RegisterPowerSettingNotification`,
+  `WM_POWERBROADCAST` `PBT_POWERSETTINGCHANGE` message, data `0` = closed,
+  `1` = open). The initial state is read through a temporary probe window
+  (`QueryLidState`, 200 ms maximum wait): Windows immediately sends the current
+  state upon registration. Lid closed or state unknown: `ApplyKbdLevel`,
+  `EngineTick` and direct CLI applications do not touch the keyboard, the
+  inactivity timer is no longer scheduled and hooks are not installed. If the
+  subscription fails or the state is unknown, `OnTimer` re-queries the lid
+  every 5 s. On opening, the inactivity counter starts from zero and the
+  desired level is applied again. `BacklightSyncCli.exe status` reports
+  `Lid (internal screen): open`, `closed — keyboard management suspended` or
+  `unknown state`.
+- **Settings**: `HKCU\Software\BacklightSync` — `SyncEnabled`, `ThreshLow`,
+  `ThreshHigh`, `LevelLow`, `LevelMid`, `LevelHigh`, `TimerEnabled`,
+  `TimerSeconds`, `MouseActivity`, `ManualLevel`, `GuiTheme` (0 auto, 1 light,
+  2 dark), `Language` (0 auto, 1 French, 2 English), `GuiX`, `GuiY`.
+  GUI/CLI changes are serialized by the named mutex
+  `Local\BacklightSyncConfig`; the interface only applies a setting if its
+  write to `HKCU` succeeded (otherwise it shows an error and reloads the
+  actually saved configuration).
+- **Language**: `Language` in HKCU — `0` auto (Windows display language:
+  French if `PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH`,
+  otherwise English), `1` French, `2` English. All visible text (window, tray,
+  themed export/import dialogs, errors, help and CLI output, `--selfcheck`) is
+  chosen through `T(fr, en)` pairs. Changes are applied live by
+  `ReloadFromRegistry` + `Refresh` (title, accessible control names, tooltip,
+  repaint); `BacklightSyncCli.exe` reloads `Language` on every run.
+- **Export / import**: ASCII/UTF-8 `key=value` text file with a
+  `[BacklightSync]` section: `SyncEnabled`, `LevelLow`, `LevelMid`,
+  `LevelHigh`, `ThreshLow`, `ThreshHigh`, `TimerEnabled`, `TimerSeconds`,
+  `MouseActivity`, `ManualLevel`, `GuiTheme`, `Language`. `ParseImportFile`
+  reads and validates the whole file without writing and builds the preview
+  (current values and effective new values after normalization);
+  `ApplyImportSelection` only writes the checked/chosen settings, validates
+  through normalization then goes through the same live reload as the CLI (or
+  applies the keyboard level directly if the app is not running). The two
+  thresholds form a linked pair: as soon as one is present in the file, both
+  are shown and applied together (normalization may adjust the other one).
+  Export is atomic (neighboring `.tmp` file then replace). Unknown keys are
+  ignored, an invalid value cancels the whole import. Start with Windows
+  (`Run`) is not exported. The interface uses two modal windows drawn in GDI+
+  with `g.theme` (dark/light mode + accent) and the DWM dark title bar: the
+  preview window (`BacklightSyncImportWindow`, owner-drawn checkboxes and
+  buttons, `IDC_IMPORT_TOGGLE` / `IDC_IMPORT_ROW_BASE` in `src\Resource.h`)
+  and a generic message window (`BacklightSyncMessageWindow`) for
+  export/import confirmations and errors.
+- **Command line**: `BacklightSyncCli.exe` (same source compiled as a console
+  subsystem; COM/WMI is only initialized by commands that need it) writes
+  settings to `HKCU` then sends `kMsgReload` (`SendMessageTimeout`, 3 s) to
+  the resident `BacklightSync.exe` window, which reloads the configuration and
+  applies it live (same path as the interface: hooks, hardware, tray, theme);
+  if it does not respond, the CLI prints a warning that the setting will take
+  effect when it restarts. `open`/`quit` send `kMsgShow`/`kMsgQuit`. Without a
+  resident instance, the CLI reads brightness through WMI and directly applies
+  the keyboard level (`\\.\EnergyDrv`); `open` launches `BacklightSync.exe`.
+
+## Building
+
+```bat
+build.cmd
+```
+
+Requirements: Visual Studio 2019 Build Tools (MSVC 14.29 x64, `vcvars64.bat`)
+and Windows SDK 10.0.19041. Outputs in `bin\`: `BacklightSync.exe` (GUI + tray,
+Windows subsystem) and `BacklightSyncCli.exe` (command line, console subsystem).
+Prebuilt binaries are included in `bin\` in the repository. Close the app
+before rebuilding (the running executable is locked).
+
+## Known limitations
+
+- The keyboard only has 3 discrete states: mapping is done with thresholds.
+- Only the internal panel is managed (WMI); external screens are not.
+- The firmware turns the keyboard off after ~15 s without keystrokes, with no
+  accessible setting. The app timer turns it off and back on on keystrokes or
+  mouse activity; it does not disable that hardware auto-off.
+- Raw mouse input receives one `WM_INPUT` message per session mouse event when
+  the option is enabled (minimal processing: a timestamp); `WM_INPUT`
+  messages are no longer sent when the option or timer is disabled
+  (registration removed).
+- Event-driven WMI brightness tracking depends on the WMI service; if the
+  subscription fails, the automatic fallback polls WMI every 1 s (behaviour
+  from the previous version, not tested in real conditions).
+- Low CPU measurements are limited by the Windows process time counter quantum
+  (~15.6 ms): “0 ms over 45 s” means “less than one quantum over 45 s”.
+- Memory in tray mode: as long as the window has never been opened, the
+  controls do not exist (working set ~0.4 MB at start, ~1.2 MB after 45 s);
+  after a first open then hiding (X), they remain allocated and the working set
+  is trimmed by `SetProcessWorkingSetSize` to around 1.6 MB (private memory
+  ~3.5 MB).
+- If the process is killed abruptly while the timer has turned the keyboard
+  off, the backlight may remain off: restart the app or press `Fn + Space`.
+- Multilingual: only French and English are available; `Auto` in English
+  (non-French Windows display language) has not been tested on an actual
+  English Windows installation (equivalent to `EN` mode). The main window is
+  865 DIP tall by default (including the Language card), with resizing and
+  automatic vertical scrolling on shorter screens.
+- Continuous sync and the back-off timer only work while `BacklightSync.exe`
+  is running (notification area); without a resident instance, the CLI saves
+  settings and only applies the immediate keyboard level or brightness.
+- `--selfcheck` (and `BacklightSyncCli.exe selfcheck`) writes to the console
+  using the ANSI code page: accents may be replaced when output is redirected.
+- CLI not tested under `cmd.exe` or any terminal other than PowerShell 7 /
+  Windows Terminal; only `export` and `import` take a file path argument.
+- Export/import: start with Windows is not included; values outside 5-unit
+  steps (thresholds, delay) are rounded by normalization; a UTF-16 file
+  (Notepad “Unicode”) is not recognized (use ANSI/UTF-8).
+- The import preview and export/import message windows are drawn with the
+  theme active when they open (a theme change made by the CLI while they are
+  open is not reflected live); the app's other error messages (autostart
+  failure) remain native `MessageBox` dialogs.
+- Interactive `import` waits for input on standard input (terminal or piped
+  answers, for example “1 3” then “o”); for non-interactive use, use `--yes`
+  with `--only` or `--all`.
+- Control tested **only on the internal keyboard of the Lenovo IdeaPad Pro 5
+  16APH8 (83AR)**; external keyboards (USB/Bluetooth) are not supported (the
+  `\\.\EnergyDrv` interface targets the Lenovo internal keyboard). Not tested:
+  other IdeaPad/ThinkBook models, other keyboards.
+- Closed-lid handling: physically closing the lid has not been tested
+  (behaviour validated with a temporary internal simulation of the lid
+  message, removed afterwards); if Windows does not send a lid state (no lid
+  device or subscription refused), keyboard management stays suspended and the
+  state is re-queried every 5 s. A state change during a locked/hibernated
+  session is not specifically tested.
+- Tested only on IdeaPad Pro 5 16APH8 (83AR), Windows 11 26H2, DPI 125 %.
+  Not tested: full Windows reboot / real sign-in, another user account, other
+  IdeaPad/ThinkBook models, different DPI displays.
+
+## Files
+
+```
+build.cmd                  build both executables (icon included in the GUI exe)
+src\BacklightSync.cpp      single source: GUI/tray + CLI (BACKLIGHTSYNC_CLI) + engine, WMI, EnergyDrv
+src\BacklightSync.rc       icon resource
+src\Resource.h             import dialog control IDs
+src\BacklightSync.ico      multi-size icon (16 to 256 px)
+assets\appicon.png         1024 px source
+tools\make_icon.py         regenerate appicon.png and the .ico (Pillow)
+bin\BacklightSync.exe      prebuilt GUI + notification-area executable
+bin\BacklightSyncCli.exe   prebuilt command-line executable
+README.md                  documentation in French (default)
+README.en.md               documentation in English
+LICENSE                    GPL-3.0
+CHANGELOG.md               history, limitations and tests (French)
+CHANGELOG.en.md            history, limitations and tests (English)
+```
+
+## Credits
+
+BacklightSync would not exist without the following projects and work:
+
+- **[gonwan/ideapad-keyboard-backlight](https://github.com/gonwan/ideapad-keyboard-backlight)**
+  and its article [“Keyboard Backlight Control on Lenovo Ideapad & Xiaoxin
+  Models”](https://gonwan.com/2025/04/11/keyboard-backlight-control-on-lenovo-ideapad-xiaoxin-models):
+  reverse engineering of the Lenovo driver's `\\.\EnergyDrv` interface
+  (`IOCTL 0x83102144`, level values, capability/status queries), which makes
+  keyboard backlight control possible on IdeaPad laptops.
+- **Linux `ideapad-laptop` driver** and **Rong Zhang**'s work on the keyboard
+  backlight “auto” mode (“Fully support auto kbd backlight” patches, LKML
+  discussions): they documented that this mode is driven by the EC from the
+  ambient light sensor, which made it possible to knowingly leave it out on
+  this model without an ALS.
+- **[Pillow](https://python-pillow.org/)**: icon generation through
+  `tools\make_icon.py`.
+
+## License
+
+Copyright © 2026 Jean-Cyril Poiraud <jclgms@gmail.com>.
+
+GPL-3.0-or-later (`LICENSE`).
