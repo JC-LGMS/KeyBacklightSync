@@ -237,8 +237,8 @@ Windows subsystem) and `BacklightSyncCli.exe` (command line, console subsystem).
 Prebuilt binaries are included in `bin\` in the repository. Close the app
 before rebuilding (the running executable is locked).
 
-On every push to `main` touching `src/`, `build.cmd` or the workflow, GitHub
-Actions (`.github/workflows/release.yml`) rebuilds both executables and
+On every push to `main` touching `src/` or `build.cmd`, GitHub Actions
+(`.github/workflows/release.yml`) rebuilds both executables and
 automatically publishes a release with the binaries (patch version incremented
 from the latest `vX.Y.Z` tag); documentation-only pushes do not trigger a
 release. The workflow can also be run manually.
