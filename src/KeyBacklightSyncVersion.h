@@ -1,2 +1,2 @@
 #pragma once
-#define KEYBACKLIGHTSYNC_VERSION L"1.0.2"
+#define KEYBACKLIGHTSYNC_VERSION L"1.0.3"

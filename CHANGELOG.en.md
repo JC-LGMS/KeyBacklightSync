@@ -58,6 +58,30 @@ All dates are in YYYY-MM-DD format.
   `EN` mode); main window 942 DIP by default, resizable and
   scrollable on shorter screens.
 
+## 2026-12-22 — Final audit fixes (display, transactions, version, CI)
+
+### Fixes
+
+- **Display refresh**: `Refresh(bool forceGui)` bypasses the visibility check
+  from `WM_SHOWWINDOW`, so accessible names and title update on open and after
+  GUI recreation; the duplicate invalidation in `RefreshTheme` is removed.
+- **Version**: the workflow commits `src\KeyBacklightSyncVersion.h` with the
+  release tag (message `[skip ci]`) when it differs, then targets the release
+  at that commit; repository, tags and published binaries stay aligned.
+- **Registry transactions**: `PersistFields` saves and restores values on
+  failure; `ApplyImportSelection` also restores configuration, theme and
+  language if a later write fails.
+- **Locked reads**: `ExportSettingsFile` and `ParseImportFile` take
+  `ConfigLock` to read a consistent snapshot.
+- **GUI tests**: added `tests\smoke-gui.ps1` (tray startup 0 controls, open 33
+  controls, versioned title, refreshed accessible name, close with destruction,
+  reopen with recreation) run by CI.
+- **CI**: permissions split into two jobs — read-only `build` for pull
+  requests, write-enabled `release` for pushes/dispatch.
+- **Cleanup**: removed the unused `HBRUSH cardBrush` (`CreateThemeBrushes` and
+  its calls); memory documentation adjusted (working set trimmed, private
+  memory reserved by the heap).
+
 ## 2026-12-22 — Interface and memory optimizations (version 1.0.2)
 
 ### Optimizations
@@ -72,8 +96,8 @@ All dates are in YYYY-MM-DD format.
 - **Fewer allocations**: window title formatted into a stack buffer, tooltip
   built in reused strings (`g.trayTip`/`g.lastTrayTip`) and
   `Shell_NotifyIcon(NIM_MODIFY)` skipped when the text did not change.
-- **Tray memory**: on close (X), `DestroyGui` destroys controls, fonts and
-  brush, then resident pages are trimmed; the interface is recreated on reopen
+- **Tray memory**: on close (X), `DestroyGui` destroys controls and fonts, then
+  resident pages are trimmed; the interface is recreated on reopen
   (`EnsureGuiCreated`). `WM_DPICHANGED` only recreates fonts when the interface
   exists.
 

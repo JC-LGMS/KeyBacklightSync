@@ -10,15 +10,45 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build-release:
+  build:
+    if: github.event_name == 'pull_request'
     runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Build
+        shell: cmd
+        run: build.cmd
+
+      - name: Self-check
+        shell: cmd
+        run: bin\KeyBacklightSyncCli.exe selfcheck
+
+      - name: CLI smoke tests
+        shell: pwsh
+        run: ./tests/smoke-cli.ps1
+
+      - name: GUI smoke tests
+        shell: pwsh
+        run: ./tests/smoke-gui.ps1
+
+  release:
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,7 +56,6 @@ jobs:
           fetch-depth: 0
 
       - name: Compute next version
-        if: github.event_name != 'pull_request'
         id: version
         shell: pwsh
         run: |
@@ -50,16 +79,30 @@ jobs:
           "skip=false" >> $env:GITHUB_OUTPUT
           Write-Host "Next release tag: v$next"
 
-      - name: Set build version
-        if: github.event_name != 'pull_request' && steps.version.outputs.skip != 'true'
+      - name: Set and commit build version
+        id: build_version
+        if: steps.version.outputs.skip != 'true'
         shell: pwsh
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           $version = $env:TAG.TrimStart('v')
           $line = '#define KEYBACKLIGHTSYNC_VERSION L"' + $version + '"'
-          @('#pragma once', $line) |
-            Set-Content -Path src\KeyBacklightSyncVersion.h -Encoding ascii
+          $path = 'src\KeyBacklightSyncVersion.h'
+          $newContent = "#pragma once`n$line"
+          $current = ''
+          if (Test-Path $path) {
+            $current = ((Get-Content -Raw $path) -replace "`r`n", "`n").TrimEnd()
+          }
+          if ($current -ne $newContent) {
+            @('#pragma once', $line) | Set-Content -Path $path -Encoding ascii
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add $path
+            git commit -m "Set version $env:TAG [skip ci]"
+            git push origin HEAD:main
+          }
+          "sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
 
       - name: Build
         shell: cmd
@@ -73,8 +116,12 @@ jobs:
         shell: pwsh
         run: ./tests/smoke-cli.ps1
 
+      - name: GUI smoke tests
+        shell: pwsh
+        run: ./tests/smoke-gui.ps1
+
       - name: Generate checksums
-        if: github.event_name != 'pull_request' && steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true'
         shell: pwsh
         run: |
           $lines = foreach ($file in 'bin\KeyBacklightSync.exe', 'bin\KeyBacklightSyncCli.exe') {
@@ -84,13 +131,14 @@ jobs:
           $lines | Set-Content -Encoding ascii SHA256SUMS.txt
 
       - name: Create GitHub release
-        if: github.event_name != 'pull_request' && steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_SHA: ${{ steps.build_version.outputs.sha }}
         run: |
           gh release create $env:TAG bin\KeyBacklightSync.exe bin\KeyBacklightSyncCli.exe SHA256SUMS.txt `
-            --target $env:GITHUB_SHA `
+            --target $env:RELEASE_SHA `
             --title "KeyBacklight Sync $env:TAG" `
             --generate-notes

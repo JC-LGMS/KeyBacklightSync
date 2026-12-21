@@ -177,8 +177,8 @@ nouveau`), puis :
   est retentée toutes les 5 s ; l'enregistrement de l'entrée brute souris est
   également retenté s'il échoue.
 - **Création paresseuse de l'interface** : en démarrage `--tray`, la fenêtre
-  cachée ne crée ni brosse, ni polices, ni les 33 contrôles enfant ; ils ne
-  sont construits qu'à la première ouverture de la fenêtre (`EnsureGuiCreated`),
+  cachée ne crée ni polices ni les 33 contrôles enfant ; ils ne sont
+  construits qu'à la première ouverture de la fenêtre (`EnsureGuiCreated`),
   puis détruits à la fermeture vers le tray (`DestroyGui`). Fenêtre cachée,
   `Refresh` ne met à jour que l’infobulle ; les noms accessibles et le titre ne
   sont reconstruits que lorsque la langue ou les interrupteurs changent.
@@ -262,14 +262,15 @@ release avant compilation). Fermer l'application avant de recompiler
 
 À chaque push sur `main` touchant `src/` ou `build.cmd`, GitHub Actions
 (`.github/workflows/release.yml`) recompile les deux exécutables, exécute
-`KeyBacklightSyncCli.exe selfcheck` et les tests CLI (`tests\smoke-cli.ps1`)
-puis publie automatiquement une release avec les binaires et `SHA256SUMS.txt`
-(version patch incrémentée à partir du dernier tag `vX.Y.Z`) ; un push qui ne
-modifie que la documentation ou le workflow ne déclenche pas de release. Les
-pull requests exécutent le build, le selfcheck et les tests CLI sans publier de
-release. Le workflow peut aussi être lancé manuellement. `actions/checkout` est
-épinglé à une version précise (SHA) et Dependabot propose ses mises à jour
-chaque semaine.
+`KeyBacklightSyncCli.exe selfcheck` et les tests CLI/GUI (`tests\smoke-cli.ps1`,
+`tests\smoke-gui.ps1`) puis publie automatiquement une release avec les
+binaires et `SHA256SUMS.txt` (version patch incrémentée à partir du dernier tag
+`vX.Y.Z` ; l’en-tête de version est commité automatiquement si nécessaire). Un
+push qui ne modifie que la documentation ou le workflow ne déclenche pas de
+release. Les pull requests exécutent le build, le selfcheck et les tests
+CLI/GUI sans publier de release, avec un jeton en lecture seule. Le workflow
+peut aussi être lancé manuellement. `actions/checkout` est épinglé à une
+version précise (SHA) et Dependabot propose ses mises à jour chaque semaine.
 
 ## Limites connues
 
@@ -289,10 +290,11 @@ chaque semaine.
   processeur de Windows (~15,6 ms) : « 0 ms sur 45 s » signifie « moins d'un
   quantum sur 45 s ».
 - Mémoire en mode tray : tant que la fenêtre n'a jamais été ouverte, les
-  contrôles n'existent pas ; après fermeture (X), les contrôles, polices et la
-  brosse sont détruits (`DestroyGui`) et le working set est trimé par
+  contrôles n'existent pas ; après fermeture (X), les contrôles et polices sont
+  détruits (`DestroyGui`) et le working set est trimé par
   `SetProcessWorkingSetSize`. Ils sont recréés à la réouverture de la fenêtre ;
-  seuls les petits tampons de l’infobulle et l’état courant restent alloués.
+  la mémoire privée peut rester réservée par le tas et le processus (plusieurs
+  Mo) même lorsque le working set est bas.
 - Si le processus est tué brutalement pendant que le minuteur a éteint le
   clavier, le rétroéclairage peut rester éteint : relancer l'application ou
   appuyer sur `Fn + Espace`.
@@ -351,6 +353,7 @@ tools\make_icon.py         régénère appicon.png et le .ico (Pillow)
 .github\workflows\release.yml  compilation, selfcheck, tests CLI et release automatique
 .github\dependabot.yml     mises à jour hebdomadaires des GitHub Actions
 tests\smoke-cli.ps1        tests de fumée CLI (dry-run, --only, export)
+tests\smoke-gui.ps1        tests de fumée GUI (tray, ouverture, fermeture, réouverture)
 README.md                  documentation en français (par défaut)
 README.en.md               documentation en anglais
 LICENSE                    GPL-3.0

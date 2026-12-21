@@ -58,6 +58,31 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 942 DIP par défaut, redimensionnable et
   défilante sur les écrans plus bas.
 
+## 2026-12-22 — Corrections d'audit final (affichage, transactions, version, CI)
+
+### Corrections
+
+- **Rafraîchissement à l’affichage** : `Refresh(bool forceGui)` contourne le test
+  de visibilité depuis `WM_SHOWWINDOW`, ce qui met à jour les noms accessibles
+  et le titre dès l’ouverture et après recréation de l’interface ; le doublon
+  d’invalidation de `RefreshTheme` est supprimé.
+- **Version** : le workflow commite `src\KeyBacklightSyncVersion.h` avec le tag
+  de la release (message `[skip ci]`) s’il diffère, puis pointe la release sur
+  ce commit ; le dépôt, les tags et les binaires publiés restent alignés.
+- **Transactions registre** : `PersistFields` sauvegarde et restaure les
+  valeurs en cas d’échec ; `ApplyImportSelection` restaure aussi la
+  configuration, le thème et la langue si une écriture ultérieure échoue.
+- **Lectures verrouillées** : `ExportSettingsFile` et `ParseImportFile`
+  prennent `ConfigLock` pour lire un snapshot cohérent.
+- **Tests GUI** : ajout de `tests\smoke-gui.ps1` (démarrage tray 0 contrôle,
+  ouverture 33 contrôles, titre versionné, nom accessible rafraîchi, fermeture
+  avec destruction, réouverture avec recréation) exécuté par la CI.
+- **CI** : permissions séparées en deux jobs — `build` en lecture seule pour
+  les pull requests, `release` en écriture pour les pushes/dispatch.
+- **Nettoyage** : suppression du `HBRUSH cardBrush` jamais utilisé
+  (`CreateThemeBrushes` et ses appels) ; documentation mémoire ajustée
+  (working set trimé, mémoire privée réservée par le tas).
+
 ## 2026-12-22 — Optimisations interface et mémoire (version 1.0.2)
 
 ### Optimisations
@@ -72,10 +97,10 @@ Toutes les dates sont au format AAAA-MM-JJ.
 - **Moins d’allocations** : titre formaté dans un tampon de pile, infobulle
   construite dans des chaînes réutilisées (`g.trayTip`/`g.lastTrayTip`) et
   `Shell_NotifyIcon(NIM_MODIFY)` évité quand le texte n’a pas changé.
-- **Mémoire en tray** : à la fermeture (X), `DestroyGui` détruit les contrôles,
-  polices et la brosse puis les pages résidentes sont trimées ; l’interface est
+- **Mémoire en tray** : à la fermeture (X), `DestroyGui` détruit les contrôles
+  et polices puis les pages résidentes sont trimées ; l'interface est
   recréée à la réouverture (`EnsureGuiCreated`). `WM_DPICHANGED` ne recrée les
-  polices que si l’interface est créée.
+  polices que si l'interface est créée.
 
 ## 2026-12-22 — Numéro de version et page À propos
 

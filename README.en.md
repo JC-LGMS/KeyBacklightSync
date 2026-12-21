@@ -172,7 +172,7 @@ then:
   installation is retried every 5 s; raw mouse input registration is also
   retried if it fails.
 - **Lazy interface creation**: when started with `--tray`, the hidden window
-  creates no brush, fonts or 33 child controls; they are only built when the
+  creates no fonts or 33 child controls; they are only built when the
   window is first opened (`EnsureGuiCreated`) and destroyed when closing to the
   tray (`DestroyGui`). While hidden, `Refresh` only updates the tooltip;
   accessible names and title are rebuilt only when language or switches change.
@@ -251,13 +251,15 @@ locked).
 
 On every push to `main` touching `src/` or `build.cmd`, GitHub Actions
 (`.github/workflows/release.yml`) rebuilds both executables, runs
-`KeyBacklightSyncCli.exe selfcheck` and the CLI tests (`tests\smoke-cli.ps1`)
-and then automatically publishes a release with the binaries and
-`SHA256SUMS.txt` (patch version incremented from the latest `vX.Y.Z` tag);
-documentation-only or workflow-only pushes do not trigger a release. Pull
-requests run the build, self-check and CLI tests without publishing a release.
-The workflow can also be run manually. `actions/checkout` is pinned to an exact
-commit (SHA) and Dependabot proposes updates weekly.
+`KeyBacklightSyncCli.exe selfcheck` and the CLI/GUI tests (`tests\smoke-cli.ps1`,
+`tests\smoke-gui.ps1`) and then automatically publishes a release with the
+binaries and `SHA256SUMS.txt` (patch version incremented from the latest
+`vX.Y.Z` tag; the version header is committed automatically when needed).
+Documentation-only or workflow-only pushes do not trigger a release. Pull
+requests run the build, self-check and CLI/GUI tests without publishing a
+release, with a read-only token. The workflow can also be run manually.
+`actions/checkout` is pinned to an exact commit (SHA) and Dependabot proposes
+updates weekly.
 
 ## Known limitations
 
@@ -276,10 +278,11 @@ commit (SHA) and Dependabot proposes updates weekly.
 - Low CPU measurements are limited by the Windows process time counter quantum
   (~15.6 ms): “0 ms over 45 s” means “less than one quantum over 45 s”.
 - Memory in tray mode: as long as the window has never been opened, the
-  controls do not exist; after closing (X), controls, fonts and the brush are
-  destroyed (`DestroyGui`) and the working set is trimmed by
-  `SetProcessWorkingSetSize`. They are recreated when the window is reopened;
-  only small tooltip buffers and current state remain allocated.
+  controls do not exist; after closing (X), controls and fonts are destroyed
+  (`DestroyGui`) and the working set is trimmed by `SetProcessWorkingSetSize`.
+  They are recreated when the window is reopened; private memory may remain
+  reserved by the heap and process (several MB) even when the working set is
+  low.
 - If the process is killed abruptly while the timer has turned the keyboard
   off, the backlight may remain off: restart the app or press `Fn + Space`.
 - Multilingual: only French and English are available; `Auto` in English
@@ -332,6 +335,7 @@ tools\make_icon.py         regenerate appicon.png and the .ico (Pillow)
 .github\workflows\release.yml  build, self-check, CLI tests and automatic release
 .github\dependabot.yml     weekly GitHub Actions updates
 tests\smoke-cli.ps1        CLI smoke tests (dry-run, --only, export)
+tests\smoke-gui.ps1        GUI smoke tests (tray, open, close, reopen)
 README.md                  documentation in French (default)
 README.en.md               documentation in English
 LICENSE                    GPL-3.0

@@ -36,6 +36,7 @@ using std::min;
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
@@ -482,11 +483,20 @@ bool ReadAllTextFile(const std::wstring& path, std::string& out,
 }
 
 bool ExportSettingsFile(const std::wstring& path, std::wstring& error) {
-    const Config c = LoadConfig();
-    const int theme =
-        ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
-    const int language =
-        ClampInt(static_cast<int>(ReadDword(L"Language", 0)), 0, 2);
+    Config c;
+    int theme = 0;
+    int language = 0;
+    {
+        ConfigLock lock;
+        if (!lock.acquired()) {
+            error = T(L"Impossible de lire la configuration.",
+                      L"Cannot read configuration.");
+            return false;
+        }
+        c = LoadConfig();
+        theme = ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
+        language = ClampInt(static_cast<int>(ReadDword(L"Language", 0)), 0, 2);
+    }
     char buffer[1024];
     const int length = snprintf(
         buffer, sizeof(buffer),
@@ -847,11 +857,22 @@ bool ParseImportFile(const std::wstring& path, ImportPreview& preview,
     if (!ReadAllTextFile(path, data, error)) {
         return false;
     }
-    const Config currentCfg = LoadConfig();
-    const int currentTheme =
-        ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
-    const int currentLang =
-        ClampInt(static_cast<int>(ReadDword(L"Language", 0)), 0, 2);
+    Config currentCfg;
+    int currentTheme = 0;
+    int currentLang = 0;
+    {
+        ConfigLock lock;
+        if (!lock.acquired()) {
+            error = T(L"Impossible de lire la configuration.",
+                      L"Cannot read configuration.");
+            return false;
+        }
+        currentCfg = LoadConfig();
+        currentTheme =
+            ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
+        currentLang =
+            ClampInt(static_cast<int>(ReadDword(L"Language", 0)), 0, 2);
+    }
     return ParseImportData(data, currentCfg, currentTheme, currentLang,
                            preview, error);
 }
@@ -890,21 +911,34 @@ bool ApplyImportSelection(const ImportPreview& preview,
                   L"Cannot save configuration.");
         return false;
     }
-    Config cfg = LoadConfig();
+    const Config oldCfg = LoadConfig();
     int theme = ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
     int lang = ClampInt(static_cast<int>(ReadDword(L"Language", 0)), 0, 2);
+    const int oldTheme = theme;
+    const int oldLang = lang;
+    Config cfg = oldCfg;
     ApplyImportToConfig(preview, selected, cfg, theme, lang);
     const bool themeSelected =
         preview.present[kSetGuiTheme] && selected[kSetGuiTheme];
     const bool langSelected =
         preview.present[kSetLanguage] && selected[kSetLanguage];
-    if (!SaveConfig(cfg) ||
-        (themeSelected && !WriteDword(L"GuiTheme", static_cast<DWORD>(theme))) ||
-        (langSelected && !WriteDword(L"Language", static_cast<DWORD>(lang)))) {
-        error = T(L"Impossible d'enregistrer la configuration.",
-                  L"Cannot save configuration.");
+    error = T(L"Impossible d'enregistrer la configuration.",
+              L"Cannot save configuration.");
+    if (!SaveConfig(cfg)) {
         return false;
     }
+    if (themeSelected && !WriteDword(L"GuiTheme", static_cast<DWORD>(theme))) {
+        SaveConfig(oldCfg);
+        return false;
+    }
+    if (langSelected && !WriteDword(L"Language", static_cast<DWORD>(lang))) {
+        SaveConfig(oldCfg);
+        if (themeSelected) {
+            WriteDword(L"GuiTheme", static_cast<DWORD>(oldTheme));
+        }
+        return false;
+    }
+    error.clear();
     return true;
 }
 
@@ -1037,7 +1071,6 @@ struct App {
     HFONT fontLabel = nullptr;
     HFONT fontValue = nullptr;
     HFONT fontSegment = nullptr;
-    HBRUSH cardBrush = nullptr;
     Theme theme;
     int themeMode = 0;
     bool themeReady = false;
@@ -1069,7 +1102,7 @@ struct App {
 
 App g;
 
-void Refresh();
+void Refresh(bool forceGui = false);
 void RefreshTheme();
 void ScheduleNextTimer();
 void ReloadFromRegistry();
@@ -1130,14 +1163,6 @@ bool ComputeTheme() {
         BuildTheme(dark, accentBase);
     }
     return changed;
-}
-
-void CreateThemeBrushes() {
-    HBRUSH old = g.cardBrush;
-    g.cardBrush = CreateSolidBrush(g.theme.card);
-    if (old) {
-        DeleteObject(old);
-    }
 }
 
 HRESULT SetDwmAttribute(HWND hwnd, DWORD attribute, LPCVOID value, DWORD size) {
@@ -1942,8 +1967,28 @@ bool PersistFields(
     ConfigLock lock;
     bool ok = lock.acquired();
     if (ok) {
+        std::vector<DWORD> oldValues;
+        oldValues.reserve(fields.size());
         for (const auto& field : fields) {
-            ok = WriteDword(field.first, field.second) && ok;
+            oldValues.push_back(ReadDword(field.first, 0));
+        }
+        size_t written = 0;
+        for (const auto& field : fields) {
+            if (!WriteDword(field.first, field.second)) {
+                ok = false;
+                break;
+            }
+            ++written;
+        }
+        if (!ok) {
+            size_t index = 0;
+            for (const auto& field : fields) {
+                if (index >= written) {
+                    break;
+                }
+                WriteDword(field.first, oldValues[index]);
+                ++index;
+            }
         }
     }
     if (ok) {
@@ -2964,7 +3009,7 @@ NamesState MakeNamesState() {
     return s;
 }
 
-void Refresh() {
+void Refresh(bool forceGui) {
     if (!g.window) {
         return;
     }
@@ -2982,7 +3027,7 @@ void Refresh() {
     UpdateTrayTip();
 
     // Fenêtre cachée ou interface non créée : pas de travail GDI/USER.
-    if (!g.guiCreated || !IsWindowVisible(g.window)) {
+    if (!g.guiCreated || (!forceGui && !IsWindowVisible(g.window))) {
         return;
     }
 
@@ -3094,11 +3139,9 @@ void RefreshTheme() {
     if (!ComputeTheme() || !g.window || !g.guiCreated) {
         return;
     }
-    CreateThemeBrushes();
     ApplyDarkTitleBar(g.window);
     g.hasLastState = false;
     Refresh();
-    InvalidateAllControls();
 }
 
 // ---------------------------------------------------------------------------
@@ -3287,7 +3330,6 @@ void EnsureGuiCreated() {
         return;
     }
     g.guiCreated = true;
-    CreateThemeBrushes();
     CreateAppFonts();
     CreateControls(g.window);
     ApplyDarkTitleBar(g.window);
@@ -3300,7 +3342,7 @@ void EnsureGuiCreated() {
     Refresh();
 }
 
-// Libère polices, brosse et contrôles enfant quand la fenêtre passe en tray.
+// Libère polices et contrôles enfant quand la fenêtre passe en tray.
 void DestroyGui() {
     if (!g.window) {
         return;
@@ -3312,10 +3354,6 @@ void DestroyGui() {
         }
     }
     DeleteAppFonts();
-    if (g.cardBrush) {
-        DeleteObject(g.cardBrush);
-        g.cardBrush = nullptr;
-    }
     g.guiCreated = false;
     g.hasLastState = false;
     g.hasNamesState = false;
@@ -4331,7 +4369,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_SHOWWINDOW:
         if (wParam && g.guiCreated) {
             g.hasLastState = false;
-            Refresh();
+            Refresh(true);
         }
         return 0;
     case WM_SIZE:
@@ -4602,10 +4640,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             const RECT normal = wp.rcNormalPosition;
             WriteDword(L"GuiX", static_cast<DWORD>(normal.left));
             WriteDword(L"GuiY", static_cast<DWORD>(normal.top));
-        }
-        if (g.cardBrush) {
-            DeleteObject(g.cardBrush);
-            g.cardBrush = nullptr;
         }
         DeleteAppFonts();
         g.window = nullptr;
