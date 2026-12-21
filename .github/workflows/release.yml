@@ -6,13 +6,14 @@ on:
     paths:
       - 'src/**'
       - 'build.cmd'
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-main
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -32,7 +33,12 @@ jobs:
         shell: cmd
         run: bin\KeyBacklightSyncCli.exe selfcheck
 
+      - name: CLI smoke tests
+        shell: pwsh
+        run: ./tests/smoke-cli.ps1
+
       - name: Compute next version
+        if: github.event_name != 'pull_request'
         id: version
         shell: pwsh
         run: |
@@ -57,7 +63,7 @@ jobs:
           Write-Host "Next release tag: v$next"
 
       - name: Generate checksums
-        if: steps.version.outputs.skip != 'true'
+        if: github.event_name != 'pull_request' && steps.version.outputs.skip != 'true'
         shell: pwsh
         run: |
           $lines = foreach ($file in 'bin\KeyBacklightSync.exe', 'bin\KeyBacklightSyncCli.exe') {
@@ -67,7 +73,7 @@ jobs:
           $lines | Set-Content -Encoding ascii SHA256SUMS.txt
 
       - name: Create GitHub release
-        if: steps.version.outputs.skip != 'true'
+        if: github.event_name != 'pull_request' && steps.version.outputs.skip != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

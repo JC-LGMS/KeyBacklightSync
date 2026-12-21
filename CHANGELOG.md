@@ -70,9 +70,37 @@ Toutes les dates sont au format AAAA-MM-JJ.
   `KeyBacklightSync`, le format d'import/export (`[KeyBacklightSync]`, fichier
   `KeyBacklightSync.ini`), les releases et la documentation passent de
   BacklightSync à KeyBacklight Sync.
-- **Ancienne configuration** : les réglages de l'ancienne clé
-  `HKCU\Software\BacklightSync` ne sont pas relus automatiquement ; migrer les
-  valeurs ou réimporter un export `.ini`.
+## 2026-12-22 — Corrections d'audit (verrou, WMI, CI, tests, ménage)
+
+### Corrections
+
+- **Verrou de configuration** : `ConfigLock` vérifie l'acquisition
+  (`WAIT_OBJECT_0`/`WAIT_ABANDONED`) et ne libère le mutex que s'il le possède ;
+  GUI et CLI refusent l'écriture en cas d'échec d'acquisition.
+- **Écritures registre** : `SaveConfig` sauvegarde les anciennes valeurs et les
+  restaure si une écriture échoue en cours de route ; `ApplyImportSelection`
+  n'écrit `GuiTheme` et `Language` que s'ils sont présents et sélectionnés.
+- **WMI** : abonnement retenté toutes les 60 s en cas d'échec (`Unsubscribe`,
+  `Init`, `Subscribe`) ; `eventWindow_` est atomique et `Unsubscribe` est
+  appelé dans `WM_DESTROY` ; le boilerplate `Read`/`Write` est factorisé dans
+  `QueryFirstInstance`.
+- **Interface** : message d'erreur si l'écriture de luminosité WMI échoue ou
+  est indisponible ; message de confirmation d'import construit avant le
+  rechargement de la langue ; noms accessibles des lignes d'import enrichis de
+  `actuel → nouveau`.
+- **CLI** : `--only` s'arrête devant toute option commençant par `-` (donc
+  `-y` fonctionne) ; le parsing de sélection est extrait dans
+  `SelectImportKeys` et testé par `--selfcheck`.
+- **Tests** : 6 nouveaux contrôles dans `--selfcheck` (valeurs invalides,
+  fichier sans clé reconnue, cas valides, sélection par clé et par numéro) et
+  `tests\smoke-cli.ps1` exécuté par le workflow (dry-run, `--only`, `-y`,
+  export atomique).
+- **CI** : déclenchement `pull_request` pour tester aussi les mises à jour
+  Dependabot ; release uniquement hors PR ; `bin\` retiré du dépôt et ignoré,
+  les binaires restent publiés dans les Releases avec `SHA256SUMS.txt`.
+- **Ménage** : suppression du paramètre mort `preview` et de l'import local
+  dans `tools\make_icon.py` et des pragmas de bibliothèques dupliqués
+  (`build.cmd` conserve la liste).
 
 ## 2026-12-21 — Documentation bilingue, releases automatiques et mise à jour de la stack
 

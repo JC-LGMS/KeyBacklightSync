@@ -1,5 +1,6 @@
-# Build intermediates (prebuilt executables in bin/ are tracked)
+# Build intermediates and local binaries (published via GitHub Releases)
 build/
+bin/
 *.new
 
 # Visual Studio / misc

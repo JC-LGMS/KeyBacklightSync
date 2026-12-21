@@ -70,9 +70,36 @@ All dates are in YYYY-MM-DD format.
   `KeyBacklightSync`, import/export format (`[KeyBacklightSync]`, file
   `KeyBacklightSync.ini`), releases and documentation move from BacklightSync
   to KeyBacklight Sync.
-- **Old configuration**: settings under the old
-  `HKCU\Software\BacklightSync` key are not read automatically; migrate the
-  values or re-import an `.ini` export.
+## 2026-12-22 — Audit fixes (lock, WMI, CI, tests, cleanup)
+
+### Fixes
+
+- **Configuration lock**: `ConfigLock` checks acquisition
+  (`WAIT_OBJECT_0`/`WAIT_ABANDONED`) and only releases the mutex when owned;
+  GUI and CLI refuse to write when acquisition fails.
+- **Registry writes**: `SaveConfig` saves the previous values and restores them
+  if a write fails midway; `ApplyImportSelection` only writes `GuiTheme` and
+  `Language` when they are present and selected.
+- **WMI**: subscription retried every 60 s when unhealthy (`Unsubscribe`,
+  `Init`, `Subscribe`); `eventWindow_` is atomic and `Unsubscribe` is called
+  from `WM_DESTROY`; `Read`/`Write` boilerplate merged into
+  `QueryFirstInstance`.
+- **Interface**: error message when WMI brightness write fails or is
+  unavailable; import confirmation message built before switching language;
+  accessible names of import rows now include `current → new`.
+- **CLI**: `--only` stops at any option starting with `-` (so `-y` works); the
+  selection parser is extracted into `SelectImportKeys` and covered by
+  `--selfcheck`.
+- **Tests**: 6 new checks in `--selfcheck` (invalid values, file with no
+  recognized key, valid values, selection by key and by number) and
+  `tests\smoke-cli.ps1` run by the workflow (dry-run, `--only`, `-y`, atomic
+  export).
+- **CI**: `pull_request` trigger so Dependabot updates are tested too; release
+  only outside PRs; `bin\` removed from the repository and ignored, binaries
+  remain published in Releases with `SHA256SUMS.txt`.
+- **Cleanup**: removed the dead `preview` parameter and local import in
+  `tools\make_icon.py` and duplicate library pragmas (`build.cmd` keeps the
+  list).
 
 ## 2026-12-21 — Bilingual documentation, automatic releases and stack update
 

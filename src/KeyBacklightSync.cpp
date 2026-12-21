@@ -12,6 +12,7 @@
 #include <algorithm>
 using std::max;
 using std::min;
+#include <atomic>
 #include <objidl.h>
 #include <propidl.h>
 #include <gdiplus.h>
@@ -36,16 +37,6 @@ using std::min;
 #include <utility>
 
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
-#pragma comment(lib, "comctl32.lib")
-#pragma comment(lib, "gdiplus.lib")
-#pragma comment(lib, "ole32.lib")
-#pragma comment(lib, "oleaut32.lib")
-#pragma comment(lib, "wbemuuid.lib")
-#pragma comment(lib, "shell32.lib")
-#pragma comment(lib, "advapi32.lib")
-#pragma comment(lib, "user32.lib")
-#pragma comment(lib, "gdi32.lib")
-#pragma comment(lib, "comdlg32.lib")
 
 namespace {
 
@@ -81,6 +72,7 @@ constexpr UINT_PTR kTimerId = 1;
 // resynchronisation espacée quand il fonctionne.
 constexpr ULONGLONG kScreenPollMs = 1000;
 constexpr ULONGLONG kScreenResyncMs = 300000;
+constexpr ULONGLONG kScreenSubscribeRetryMs = 60000;
 // Vérification de secours du thème système/accent (WM_SETTINGCHANGE reste actif).
 constexpr ULONGLONG kThemeCheckMs = 60000;
 // Repli si l'état du capot n'est pas connu ou si l'abonnement a échoué.
@@ -266,18 +258,23 @@ bool WriteDword(const wchar_t* name, DWORD value) {
 // Sérialise les modifications de configuration entre processus (GUI + CLI).
 struct ConfigLock {
     HANDLE handle = nullptr;
+    bool owned = false;
     ConfigLock() {
         handle = CreateMutexW(nullptr, FALSE, L"Local\\KeyBacklightSyncConfig");
         if (handle) {
-            WaitForSingleObject(handle, 2000);
+            const DWORD wait = WaitForSingleObject(handle, 2000);
+            owned = (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED);
         }
     }
     ~ConfigLock() {
         if (handle) {
-            ReleaseMutex(handle);
+            if (owned) {
+                ReleaseMutex(handle);
+            }
             CloseHandle(handle);
         }
     }
+    bool acquired() const { return owned; }
     ConfigLock(const ConfigLock&) = delete;
     ConfigLock& operator=(const ConfigLock&) = delete;
 };
@@ -314,18 +311,41 @@ Config LoadConfig() {
 }
 
 bool SaveConfig(const Config& c) {
-    bool ok = true;
-    ok = WriteDword(L"SyncEnabled", c.syncEnabled ? 1 : 0) && ok;
-    ok = WriteDword(L"LevelLow", static_cast<DWORD>(c.levelLow)) && ok;
-    ok = WriteDword(L"LevelMid", static_cast<DWORD>(c.levelMid)) && ok;
-    ok = WriteDword(L"LevelHigh", static_cast<DWORD>(c.levelHigh)) && ok;
-    ok = WriteDword(L"ThreshLow", static_cast<DWORD>(c.threshLow)) && ok;
-    ok = WriteDword(L"ThreshHigh", static_cast<DWORD>(c.threshHigh)) && ok;
-    ok = WriteDword(L"TimerEnabled", c.timerEnabled ? 1 : 0) && ok;
-    ok = WriteDword(L"TimerSeconds", static_cast<DWORD>(c.timerSeconds)) && ok;
-    ok = WriteDword(L"MouseActivity", c.mouseActivity ? 1 : 0) && ok;
-    ok = WriteDword(L"ManualLevel", static_cast<DWORD>(c.manualLevel)) && ok;
-    return ok;
+    const Config previous = LoadConfig();
+    const std::pair<const wchar_t*, DWORD> fields[] = {
+        {L"SyncEnabled", static_cast<DWORD>(c.syncEnabled ? 1 : 0)},
+        {L"LevelLow", static_cast<DWORD>(c.levelLow)},
+        {L"LevelMid", static_cast<DWORD>(c.levelMid)},
+        {L"LevelHigh", static_cast<DWORD>(c.levelHigh)},
+        {L"ThreshLow", static_cast<DWORD>(c.threshLow)},
+        {L"ThreshHigh", static_cast<DWORD>(c.threshHigh)},
+        {L"TimerEnabled", static_cast<DWORD>(c.timerEnabled ? 1 : 0)},
+        {L"TimerSeconds", static_cast<DWORD>(c.timerSeconds)},
+        {L"MouseActivity", static_cast<DWORD>(c.mouseActivity ? 1 : 0)},
+        {L"ManualLevel", static_cast<DWORD>(c.manualLevel)},
+    };
+    const DWORD oldValues[] = {
+        static_cast<DWORD>(previous.syncEnabled ? 1 : 0),
+        static_cast<DWORD>(previous.levelLow),
+        static_cast<DWORD>(previous.levelMid),
+        static_cast<DWORD>(previous.levelHigh),
+        static_cast<DWORD>(previous.threshLow),
+        static_cast<DWORD>(previous.threshHigh),
+        static_cast<DWORD>(previous.timerEnabled ? 1 : 0),
+        static_cast<DWORD>(previous.timerSeconds),
+        static_cast<DWORD>(previous.mouseActivity ? 1 : 0),
+        static_cast<DWORD>(previous.manualLevel),
+    };
+    const size_t fieldCount = sizeof(fields) / sizeof(fields[0]);
+    for (size_t i = 0; i < fieldCount; ++i) {
+        if (!WriteDword(fields[i].first, fields[i].second)) {
+            for (size_t j = 0; j < i; ++j) {
+                WriteDword(fields[j].first, oldValues[j]);
+            }
+            return false;
+        }
+    }
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -839,13 +859,22 @@ bool ApplyImportSelection(const ImportPreview& preview,
                           const bool selected[kSetCount],
                           std::wstring& error) {
     ConfigLock lock;
+    if (!lock.acquired()) {
+        error = T(L"Impossible d'enregistrer la configuration.",
+                  L"Cannot save configuration.");
+        return false;
+    }
     Config cfg = LoadConfig();
     int theme = ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
     int lang = ClampInt(static_cast<int>(ReadDword(L"Language", 0)), 0, 2);
     ApplyImportToConfig(preview, selected, cfg, theme, lang);
+    const bool themeSelected =
+        preview.present[kSetGuiTheme] && selected[kSetGuiTheme];
+    const bool langSelected =
+        preview.present[kSetLanguage] && selected[kSetLanguage];
     if (!SaveConfig(cfg) ||
-        !WriteDword(L"GuiTheme", static_cast<DWORD>(theme)) ||
-        !WriteDword(L"Language", static_cast<DWORD>(lang))) {
+        (themeSelected && !WriteDword(L"GuiTheme", static_cast<DWORD>(theme))) ||
+        (langSelected && !WriteDword(L"Language", static_cast<DWORD>(lang)))) {
         error = T(L"Impossible d'enregistrer la configuration.",
                   L"Cannot save configuration.");
         return false;
@@ -992,6 +1021,7 @@ struct App {
     bool hasLastState = false;
     ULONGLONG lastThemeCheckMs = 0;
     ULONGLONG lastLidPollMs = 0;
+    ULONGLONG lastWmiSubscribeRetryMs = 0;
     int scrollY = 0;
 };
 
@@ -1154,7 +1184,7 @@ public:
         if (subscribed_ || !services_ || !window) {
             return subscribed_;
         }
-        eventWindow_ = window;
+        eventWindow_.store(window);
         eventFailed_ = 0;
         InterlockedExchange(&eventBrightness_, -1);
         sink_ = new Sink(this);
@@ -1167,7 +1197,7 @@ public:
         if (FAILED(hr)) {
             sink_->Release();
             sink_ = nullptr;
-            eventWindow_ = nullptr;
+            eventWindow_.store(nullptr);
             return false;
         }
         subscribed_ = true;
@@ -1175,6 +1205,7 @@ public:
     }
 
     void Unsubscribe() {
+        eventWindow_.store(nullptr);
         if (subscribed_ && services_ && sink_) {
             services_->CancelAsyncCall(sink_);
         }
@@ -1183,7 +1214,6 @@ public:
             sink_ = nullptr;
         }
         subscribed_ = false;
-        eventWindow_ = nullptr;
     }
 
     // L'abonnement est actif et n'a pas signalé d'erreur.
@@ -1203,82 +1233,58 @@ public:
 
     bool Read(int& brightness) {
         brightness = -1;
-        if (!services_) {
-            return false;
-        }
-        IEnumWbemClassObject* enumerator = nullptr;
-        Bstr wql(L"WQL");
-        Bstr query(L"SELECT CurrentBrightness FROM WmiMonitorBrightness");
-        HRESULT hr = services_->ExecQuery(
-            wql, query,
-            WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr,
-            &enumerator);
-        if (FAILED(hr) || !enumerator) {
-            return false;
-        }
         IWbemClassObject* obj = nullptr;
-        ULONG returned = 0;
-        hr = enumerator->Next(3000, 1, &obj, &returned);
-        bool ok = false;
-        if (SUCCEEDED(hr) && returned == 1 && obj) {
-            VARIANT var;
-            VariantInit(&var);
-            if (SUCCEEDED(obj->Get(L"CurrentBrightness", 0, &var, nullptr,
-                                   nullptr))) {
-                VARIANT out;
-                VariantInit(&out);
-                if (SUCCEEDED(VariantChangeType(&out, &var, 0, VT_I4))) {
-                    const long value = out.lVal;
-                    if (value >= 0 && value <= 100) {
-                        brightness = static_cast<int>(value);
-                        ok = true;
-                    }
-                }
-                VariantClear(&out);
-            }
-            VariantClear(&var);
-            obj->Release();
+        if (!QueryFirstInstance(
+                L"SELECT CurrentBrightness FROM WmiMonitorBrightness", &obj)) {
+            return false;
         }
-        enumerator->Release();
+        bool ok = false;
+        VARIANT var;
+        VariantInit(&var);
+        if (SUCCEEDED(obj->Get(L"CurrentBrightness", 0, &var, nullptr,
+                               nullptr))) {
+            VARIANT out;
+            VariantInit(&out);
+            if (SUCCEEDED(VariantChangeType(&out, &var, 0, VT_I4))) {
+                const long value = out.lVal;
+                if (value >= 0 && value <= 100) {
+                    brightness = static_cast<int>(value);
+                    ok = true;
+                }
+            }
+            VariantClear(&out);
+        }
+        VariantClear(&var);
+        obj->Release();
         return ok;
     }
 
     bool Write(int brightness) {
-        if (!services_ || brightness < 0 || brightness > 100) {
-            return false;
-        }
-        IEnumWbemClassObject* enumerator = nullptr;
-        Bstr wql(L"WQL");
-        Bstr query(L"SELECT * FROM WmiMonitorBrightnessMethods");
-        HRESULT hr = services_->ExecQuery(
-            wql, query,
-            WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr,
-            &enumerator);
-        if (FAILED(hr) || !enumerator) {
+        if (brightness < 0 || brightness > 100) {
             return false;
         }
         IWbemClassObject* obj = nullptr;
-        ULONG returned = 0;
-        hr = enumerator->Next(3000, 1, &obj, &returned);
-        std::wstring path;
-        if (SUCCEEDED(hr) && returned == 1 && obj) {
-            VARIANT var;
-            VariantInit(&var);
-            if (SUCCEEDED(obj->Get(L"__PATH", 0, &var, nullptr, nullptr)) &&
-                var.vt == VT_BSTR && var.bstrVal) {
-                path = var.bstrVal;
-            }
-            VariantClear(&var);
-            obj->Release();
+        if (!QueryFirstInstance(
+                L"SELECT * FROM WmiMonitorBrightnessMethods", &obj)) {
+            return false;
         }
-        enumerator->Release();
+        std::wstring path;
+        VARIANT var;
+        VariantInit(&var);
+        if (SUCCEEDED(obj->Get(L"__PATH", 0, &var, nullptr, nullptr)) &&
+            var.vt == VT_BSTR && var.bstrVal) {
+            path = var.bstrVal;
+        }
+        VariantClear(&var);
+        obj->Release();
         if (path.empty()) {
             return false;
         }
 
         IWbemClassObject* cls = nullptr;
         Bstr className(L"WmiMonitorBrightnessMethods");
-        hr = services_->GetObjectW(className, 0, nullptr, &cls, nullptr);
+        HRESULT hr =
+            services_->GetObjectW(className, 0, nullptr, &cls, nullptr);
         if (FAILED(hr) || !cls) {
             return false;
         }
@@ -1412,18 +1418,48 @@ private:
         ScreenBrightness* owner_;
     };
 
+    bool QueryFirstInstance(const wchar_t* queryText,
+                            IWbemClassObject** outObj) {
+        *outObj = nullptr;
+        if (!services_) {
+            return false;
+        }
+        IEnumWbemClassObject* enumerator = nullptr;
+        Bstr wql(L"WQL");
+        Bstr query(queryText);
+        HRESULT hr = services_->ExecQuery(
+            wql, query,
+            WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr,
+            &enumerator);
+        if (FAILED(hr) || !enumerator) {
+            return false;
+        }
+        ULONG returned = 0;
+        hr = enumerator->Next(3000, 1, outObj, &returned);
+        enumerator->Release();
+        if (FAILED(hr) || returned != 1 || !*outObj) {
+            if (*outObj) {
+                (*outObj)->Release();
+                *outObj = nullptr;
+            }
+            return false;
+        }
+        return true;
+    }
+
     void OnEvent(int value) {
-        if (!eventWindow_) {
+        const HWND window = eventWindow_.load();
+        if (!window) {
             return;
         }
         InterlockedExchange(&eventBrightness_, value);
-        PostMessageW(eventWindow_, kMsgBrightnessChanged, 0, 0);
+        PostMessageW(window, kMsgBrightnessChanged, 0, 0);
     }
 
     IWbemServices* services_ = nullptr;
     Sink* sink_ = nullptr;
     bool subscribed_ = false;
-    HWND eventWindow_ = nullptr;
+    std::atomic<HWND> eventWindow_{nullptr};
     volatile LONG eventBrightness_ = -1;
     volatile LONG eventFailed_ = 0;
 };
@@ -1861,9 +1897,11 @@ void ShowError(const wchar_t* text) {
 bool PersistFields(
     std::initializer_list<std::pair<const wchar_t*, DWORD>> fields) {
     ConfigLock lock;
-    bool ok = true;
-    for (const auto& field : fields) {
-        ok = WriteDword(field.first, field.second) && ok;
+    bool ok = lock.acquired();
+    if (ok) {
+        for (const auto& field : fields) {
+            ok = WriteDword(field.first, field.second) && ok;
+        }
     }
     if (ok) {
         return true;
@@ -1963,6 +2001,10 @@ void ShowMainWindow() {
 // interdit pendant un appel Windows d'entrée/synchronisation (clic, menu).
 void SetScreenBrightness(int target) {
     if (target < 0 || target > 100 || !g.engine.screenValid) {
+        if (!g.engine.screenValid) {
+            ShowError(T(L"Luminosité de l'écran indisponible (WMI).",
+                        L"Screen brightness unavailable (WMI)."));
+        }
         return;
     }
     const int current = g.pendingBrightness >= 0 ? g.pendingBrightness
@@ -1981,6 +2023,8 @@ void ApplyPendingBrightness() {
         return;
     }
     if (!g_wmi.Write(target)) {
+        ShowError(T(L"Impossible de régler la luminosité de l'écran.",
+                    L"Cannot set screen brightness."));
         return;
     }
     g.engine.screenBrightness = target;
@@ -3316,8 +3360,12 @@ LRESULT CALLBACK ImportWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         for (int r = 0; r < ctx->rowCount; ++r) {
             const RECT& rc = ctx->checkRects[r];
             const int key = ctx->rowKey[r];
-            const std::wstring name = std::wstring(kSettingLabels[key]) +
-                                      L" [" + kSettingKeyNames[key] + L"]";
+            const std::wstring name =
+                std::wstring(kSettingLabels[key]) + L" [" +
+                kSettingKeyNames[key] + L"] : " +
+                FormatSettingValue(key, ctx->preview.currentValue[key]) +
+                L" → " +
+                FormatSettingValue(key, ctx->preview.newValue[key]);
             HWND ctl = CreateWindowExW(
                 0, L"BUTTON", name.c_str(),
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, rc.left,
@@ -3868,12 +3916,12 @@ void OnImportClicked() {
         ShowThemedMessage(g.window, error, true);
         return;
     }
-    ReloadFromRegistry();
     wchar_t message[600];
     _snwprintf_s(message, _TRUNCATE,
                  T(L"%d paramètre(s) importé(s) depuis :\n%ls",
                    L"%d setting(s) imported from:\n%ls"),
                  count, path);
+    ReloadFromRegistry();
     ShowThemedMessage(g.window, message, false);
 }
 
@@ -4039,6 +4087,14 @@ void OnTimer() {
             UpdateScreenBrightness(value);
         }
     }
+    if (!g_wmi.eventHealthy() &&
+        now >= g.lastWmiSubscribeRetryMs + kScreenSubscribeRetryMs) {
+        g.lastWmiSubscribeRetryMs = now;
+        g_wmi.Unsubscribe();
+        if (g_wmi.Init()) {
+            g_wmi.Subscribe(g.window);
+        }
+    }
     if (now >= g.lastThemeCheckMs + kThemeCheckMs) {
         g.lastThemeCheckMs = now;
         RefreshTheme();
@@ -4083,6 +4139,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         const ULONGLONG now = GetTickCount64();
         g.engine.lastScreenPollMs = now;
         g.lastThemeCheckMs = now;
+        g.lastWmiSubscribeRetryMs = now;
         g.engine.lastActivityMs = now;
         g.engine.idleSinceMs = 0;
         g.engine.idleOff = false;
@@ -4335,6 +4392,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_DESTROY: {
         KillTimer(hwnd, kTimerId);
+        g_wmi.Unsubscribe();
         if (g.lidNotify) {
             UnregisterPowerSettingNotification(g.lidNotify);
             g.lidNotify = nullptr;
@@ -4374,6 +4432,57 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     default:
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
+}
+
+// Sélectionne des clés d'import par nom (--only) ou par numéro (interactif).
+bool SelectImportKeys(const std::wstring& list, bool byNumber,
+                      const int keys[], int presentCount,
+                      bool selected[kSetCount], std::wstring& error) {
+    std::wstring token;
+    auto applyToken = [&](const std::wstring& name) -> bool {
+        if (name.empty()) {
+            return true;
+        }
+        if (byNumber) {
+            int number = 0;
+            if (!ParseIntText(name.c_str(), number) || number < 1 ||
+                number > presentCount) {
+                error = T(L"Numéro invalide : ", L"Invalid number: ") + name;
+                return false;
+            }
+            selected[keys[number - 1]] = true;
+            return true;
+        }
+        for (int i = 0; i < presentCount; ++i) {
+            if (_wcsicmp(name.c_str(), kSettingKeyNames[keys[i]]) == 0) {
+                selected[keys[i]] = true;
+                return true;
+            }
+        }
+        for (int i = 0; i < kSetCount; ++i) {
+            if (_wcsicmp(name.c_str(), kSettingKeyNames[i]) == 0) {
+                error = T(L"Clé absente du fichier : ",
+                          L"Key not present in file: ") +
+                        name;
+                return false;
+            }
+        }
+        error = T(L"Clé inconnue pour --only : ",
+                  L"Unknown key for --only: ") +
+                name;
+        return false;
+    };
+    for (wchar_t ch : list) {
+        if (ch == L',' || ch == L';' || ch == L' ' || ch == L'\t') {
+            if (!applyToken(token)) {
+                return false;
+            }
+            token.clear();
+        } else {
+            token += ch;
+        }
+    }
+    return applyToken(token);
 }
 
 // ---------------------------------------------------------------------------
@@ -4494,6 +4603,48 @@ int RunSelfCheck() {
                       applied.threshHigh == 30,
                   T(L"import ThreshHigh=15 seul : paire 25/30",
                     L"import ThreshHigh=15 only: pair 25/30"));
+    }
+
+    {
+        Config base;
+        ImportPreview preview;
+        std::wstring error;
+        SelfCheck(!ParseImportData("TimerSeconds=2\n", base, 0, 0, preview,
+                                   error),
+                  T(L"import : délai hors plage refusé",
+                    L"import: out-of-range delay rejected"));
+        SelfCheck(!ParseImportData("Inconnu=1\n", base, 0, 0, preview, error),
+                  T(L"import : fichier sans clé reconnue refusé",
+                    L"import: file with no recognized key rejected"));
+        SelfCheck(ParseImportData("SyncEnabled=0\nTimerSeconds=60\n", base, 0,
+                                  0, preview, error) &&
+                      preview.present[kSetSyncEnabled] &&
+                      preview.newValue[kSetSyncEnabled] == 0 &&
+                      preview.newValue[kSetTimerSeconds] == 60,
+                  T(L"import : valeurs valides reprises dans l'aperçu",
+                    L"import: valid values included in preview"));
+    }
+    {
+        const int testKeys[] = {kSetThreshLow, kSetThreshHigh};
+        bool selected[kSetCount] = {};
+        std::wstring error;
+        SelfCheck(SelectImportKeys(L"ThreshLow", false, testKeys, 2, selected,
+                                   error) &&
+                      selected[kSetThreshLow] &&
+                      !selected[kSetTimerSeconds],
+                  T(L"sélection --only par clé",
+                    L"--only selection by key"));
+        SelfCheck(!SelectImportKeys(L"Bidule", false, testKeys, 2, selected,
+                                    error),
+                  T(L"sélection --only : clé inconnue refusée",
+                    L"--only selection: unknown key rejected"));
+        bool selectedNumbers[kSetCount] = {};
+        SelfCheck(SelectImportKeys(L"1,2", true, testKeys, 2,
+                                   selectedNumbers, error) &&
+                      selectedNumbers[kSetThreshLow] &&
+                      selectedNumbers[kSetThreshHigh],
+                  T(L"sélection interactive par numéros",
+                    L"interactive selection by number"));
     }
 
     const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -4743,7 +4894,7 @@ void CliNotifyReload(HWND hwnd) {
 
 bool CliWriteField(const wchar_t* name, DWORD value) {
     ConfigLock lock;
-    return WriteDword(name, value);
+    return lock.acquired() && WriteDword(name, value);
 }
 
 // Écrit la configuration puis l'applique : rechargement à chaud de l'instance
@@ -4992,6 +5143,9 @@ int CliMain(int argc, wchar_t** argv) {
         Config cfg;
         {
             ConfigLock lock;
+            if (!lock.acquired()) {
+                return saveFailed();
+            }
             cfg = LoadConfig();
             if (_wcsicmp(argv[1], L"sync") == 0) {
                 cfg.syncEnabled = on;
@@ -5038,6 +5192,9 @@ int CliMain(int argc, wchar_t** argv) {
         Config cfg;
         {
             ConfigLock lock;
+            if (!lock.acquired()) {
+                return saveFailed();
+            }
             cfg = LoadConfig();
             cfg.timerSeconds = seconds;
             NormalizeConfig(cfg);
@@ -5071,6 +5228,9 @@ int CliMain(int argc, wchar_t** argv) {
         Config cfg;
         {
             ConfigLock lock;
+            if (!lock.acquired()) {
+                return saveFailed();
+            }
             cfg = LoadConfig();
             if (low) {
                 cfg.threshLow = percent;
@@ -5119,6 +5279,9 @@ int CliMain(int argc, wchar_t** argv) {
         const wchar_t* rangeName = nullptr;
         {
             ConfigLock lock;
+            if (!lock.acquired()) {
+                return saveFailed();
+            }
             cfg = LoadConfig();
             if (_wcsicmp(argv[2], L"low") == 0) {
                 cfg.levelLow = level;
@@ -5152,6 +5315,9 @@ int CliMain(int argc, wchar_t** argv) {
         Config cfg;
         {
             ConfigLock lock;
+            if (!lock.acquired()) {
+                return saveFailed();
+            }
             cfg = LoadConfig();
             cfg.manualLevel = level;
             cfg.syncEnabled = false;
@@ -5310,8 +5476,7 @@ int CliMain(int argc, wchar_t** argv) {
                 assumeYes = true;
             } else if (_wcsicmp(arg, L"--only") == 0) {
                 bool got = false;
-                while (i + 1 < argc &&
-                       !(argv[i + 1][0] == L'-' && argv[i + 1][1] == L'-')) {
+                while (i + 1 < argc && argv[i + 1][0] != L'-') {
                     if (got) {
                         onlyList += L',';
                     }
@@ -5363,54 +5528,13 @@ int CliMain(int argc, wchar_t** argv) {
         bool selected[kSetCount] = {};
         auto splitSelection = [&](const std::wstring& list,
                                   bool byNumber) -> bool {
-            std::wstring token;
-            auto applyToken = [&](const std::wstring& name) -> bool {
-                if (name.empty()) {
-                    return true;
-                }
-                if (byNumber) {
-                    int number = 0;
-                    if (!ParseIntText(name.c_str(), number) || number < 1 ||
-                        number > presentCount) {
-                        CliError(T(L"Numéro invalide : %ls\n",
-                                   L"Invalid number: %ls\n"),
-                                 name.c_str());
-                        return false;
-                    }
-                    selected[keys[number - 1]] = true;
-                    return true;
-                }
-                for (int i = 0; i < presentCount; ++i) {
-                    if (_wcsicmp(name.c_str(), kSettingKeyNames[keys[i]]) ==
-                        0) {
-                        selected[keys[i]] = true;
-                        return true;
-                    }
-                }
-                for (int i = 0; i < kSetCount; ++i) {
-                    if (_wcsicmp(name.c_str(), kSettingKeyNames[i]) == 0) {
-                        CliError(T(L"Clé absente du fichier : %ls\n",
-                                   L"Key not present in file: %ls\n"),
-                                 name.c_str());
-                        return false;
-                    }
-                }
-                CliError(T(L"Clé inconnue pour --only : %ls\n",
-                           L"Unknown key for --only: %ls\n"),
-                         name.c_str());
+            std::wstring parseError;
+            if (!SelectImportKeys(list, byNumber, keys, presentCount, selected,
+                                  parseError)) {
+                CliError(L"%ls\n", parseError.c_str());
                 return false;
-            };
-            for (wchar_t ch : list) {
-                if (ch == L',' || ch == L';' || ch == L' ' || ch == L'\t') {
-                    if (!applyToken(token)) {
-                        return false;
-                    }
-                    token.clear();
-                } else {
-                    token += ch;
-                }
             }
-            return applyToken(token);
+            return true;
         };
         if (onlySpecified) {
             if (!splitSelection(onlyList, false)) {

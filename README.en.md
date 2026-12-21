@@ -141,7 +141,8 @@ then:
   `__InstanceModificationEvent WITHIN 1 WHERE TargetInstance ISA
   'WmiMonitorBrightness'` events: the WMI service monitors and only wakes the
   app when the value changes (simple resync every 5 min, fallback to 1 s
-  polling if the subscription fails). Setting through
+  polling if the subscription fails, subscription retried every 60 s).
+  Setting through
   `WmiMonitorBrightnessMethods.WmiSetBrightness`, deferred via a posted
   message (an outgoing COM call is not allowed during an incoming
   input/synchronization Windows call).
@@ -235,16 +236,19 @@ Requirements: Visual Studio 2019 Build Tools (MSVC 14.29 x64, `vcvars64.bat`)
 or later (automatically located through `vswhere`), Windows SDK 10.0.19041 or
 later; compiled as C++20 (`/std:c++20`). Outputs in `bin\`: `KeyBacklightSync.exe`
 (GUI + tray, Windows subsystem) and `KeyBacklightSyncCli.exe` (command line,
-console subsystem). Prebuilt binaries are included in `bin\` in the repository.
-Close the app before rebuilding (the running executable is locked).
+console subsystem). Prebuilt binaries are not tracked in the repository: they
+are published as GitHub Release assets. Close the app before rebuilding (the
+running executable is locked).
 
 On every push to `main` touching `src/` or `build.cmd`, GitHub Actions
 (`.github/workflows/release.yml`) rebuilds both executables, runs
-`KeyBacklightSyncCli.exe selfcheck` and then automatically publishes a release
-with the binaries and `SHA256SUMS.txt` (patch version incremented from the
-latest `vX.Y.Z` tag); documentation-only or workflow-only pushes do not trigger
-a release. The workflow can also be run manually. `actions/checkout` is pinned
-to an exact commit (SHA) and Dependabot proposes updates weekly.
+`KeyBacklightSyncCli.exe selfcheck` and the CLI tests (`tests\smoke-cli.ps1`)
+and then automatically publishes a release with the binaries and
+`SHA256SUMS.txt` (patch version incremented from the latest `vX.Y.Z` tag);
+documentation-only or workflow-only pushes do not trigger a release. Pull
+requests run the build, self-check and CLI tests without publishing a release.
+The workflow can also be run manually. `actions/checkout` is pinned to an exact
+commit (SHA) and Dependabot proposes updates weekly.
 
 ## Known limitations
 
@@ -315,10 +319,9 @@ src\Resource.h             import dialog control IDs
 src\KeyBacklightSync.ico      multi-size icon (16 to 256 px)
 assets\appicon.png         1024 px source
 tools\make_icon.py         regenerate appicon.png and the .ico (Pillow)
-.github\workflows\release.yml  build, self-check and automatic release
+.github\workflows\release.yml  build, self-check, CLI tests and automatic release
 .github\dependabot.yml     weekly GitHub Actions updates
-bin\KeyBacklightSync.exe      prebuilt GUI + notification-area executable
-bin\KeyBacklightSyncCli.exe   prebuilt command-line executable
+tests\smoke-cli.ps1        CLI smoke tests (dry-run, --only, export)
 README.md                  documentation in French (default)
 README.en.md               documentation in English
 LICENSE                    GPL-3.0

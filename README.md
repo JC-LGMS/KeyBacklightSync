@@ -145,8 +145,9 @@ nouveau`), puis :
   `__InstanceModificationEvent WITHIN 1 WHERE TargetInstance ISA
   'WmiMonitorBrightness'` : le service WMI surveille et ne réveille
   l'application que lorsque la valeur change (simple resynchronisation toutes
-  les 5 min, repli en interrogation toutes les 1 s si l'abonnement échoue).
-  Réglage via `WmiMonitorBrightnessMethods.WmiSetBrightness`, différé par
+  les 5 min, repli en interrogation toutes les 1 s si l'abonnement échoue,
+  nouvel essai d'abonnement toutes les 60 s). Réglage via
+  `WmiMonitorBrightnessMethods.WmiSetBrightness`, différé par
   message posté (un appel COM sortant est interdit pendant un appel Windows
   d'entrée/synchronisation).
 - **Rétroéclairage clavier** : interface `\\.\EnergyDrv` du pilote Lenovo ACPI
@@ -246,17 +247,20 @@ version ultérieure (détection automatique par `vswhere`), Windows SDK
 10.0.19041 ou ultérieur ; compilation en C++20 (`/std:c++20`). Sorties dans
 `bin\` : `KeyBacklightSync.exe` (interface + tray, sous-système Windows) et
 `KeyBacklightSyncCli.exe` (ligne de commande, sous-système console). Les binaires
-précompilés sont inclus dans `bin\` dans le dépôt. Fermer l'application avant
-de recompiler (l'exécutable en cours est verrouillé).
+précompilés ne sont pas versionnés dans le dépôt : ils sont publiés dans les
+assets des GitHub Releases. Fermer l'application avant de recompiler
+(l'exécutable en cours est verrouillé).
 
 À chaque push sur `main` touchant `src/` ou `build.cmd`, GitHub Actions
 (`.github/workflows/release.yml`) recompile les deux exécutables, exécute
-`KeyBacklightSyncCli.exe selfcheck` puis publie automatiquement une release avec
-les binaires et `SHA256SUMS.txt` (version patch incrémentée à partir du dernier
-tag `vX.Y.Z`) ; un push qui ne modifie que la documentation ou le workflow ne
-déclenche pas de release. Le workflow peut aussi être lancé manuellement.
-`actions/checkout` est épinglé à une version précise (SHA) et Dependabot
-propose ses mises à jour chaque semaine.
+`KeyBacklightSyncCli.exe selfcheck` et les tests CLI (`tests\smoke-cli.ps1`)
+puis publie automatiquement une release avec les binaires et `SHA256SUMS.txt`
+(version patch incrémentée à partir du dernier tag `vX.Y.Z`) ; un push qui ne
+modifie que la documentation ou le workflow ne déclenche pas de release. Les
+pull requests exécutent le build, le selfcheck et les tests CLI sans publier de
+release. Le workflow peut aussi être lancé manuellement. `actions/checkout` est
+épinglé à une version précise (SHA) et Dependabot propose ses mises à jour
+chaque semaine.
 
 ## Limites connues
 
@@ -334,10 +338,9 @@ src\Resource.h             identifiants des contrôles du dialogue d'import
 src\KeyBacklightSync.ico      icône multi-tailles (16 à 256 px)
 assets\appicon.png         source 1024 px
 tools\make_icon.py         régénère appicon.png et le .ico (Pillow)
-.github\workflows\release.yml  compilation, selfcheck et release automatique
+.github\workflows\release.yml  compilation, selfcheck, tests CLI et release automatique
 .github\dependabot.yml     mises à jour hebdomadaires des GitHub Actions
-bin\KeyBacklightSync.exe      binaire précompilé interface + zone de notification
-bin\KeyBacklightSyncCli.exe   binaire précompilé ligne de commande
+tests\smoke-cli.ps1        tests de fumée CLI (dry-run, --only, export)
 README.md                  documentation en français (par défaut)
 README.en.md               documentation en anglais
 LICENSE                    GPL-3.0

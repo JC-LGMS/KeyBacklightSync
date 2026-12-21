@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Jean-Cyril Poiraud <jclgms@gmail.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Génère assets/appicon.png et src/KeyBacklightSync.ico (aucune dépendance hors Pillow)."""
+import math
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -22,7 +23,7 @@ def gradient(size):
     return grad
 
 
-def render(size, preview=False):
+def render(size):
     """Dessine l'icône à 'size' px (coordonnées normalisées sur 1024)."""
     work = size * 4
     k = work / 1024
@@ -48,8 +49,6 @@ def render(size, preview=False):
          round((cx + sun_r) * k), round((cy + sun_r) * k)),
         fill=(255, 255, 255, 255),
     )
-    import math
-
     ray_inner, ray_outer = 156, 214
     ray_w = 30 if not small else 40
     for i in range(8):
@@ -103,8 +102,6 @@ def render(size, preview=False):
                 fill=key_color,
             )
 
-    if preview:
-        return img
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
