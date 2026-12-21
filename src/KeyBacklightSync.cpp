@@ -21,6 +21,7 @@ using std::min;
 #include <shellapi.h>
 #include <wbemidl.h>
 
+#include "KeyBacklightSyncVersion.h"
 #include "Resource.h"
 
 #include <cerrno>
@@ -51,6 +52,7 @@ constexpr wchar_t kRunKey[] =
 constexpr wchar_t kRunValue[] = L"KeyBacklightSync";
 constexpr wchar_t kMutexName[] = L"Local\\KeyBacklightSync";
 constexpr wchar_t kWindowClass[] = L"KeyBacklightSyncWindow";
+constexpr wchar_t kAppVersion[] = KEYBACKLIGHTSYNC_VERSION;
 
 constexpr wchar_t kPersonalizeKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -97,8 +99,8 @@ constexpr int kBrightPresets[kBrightPresetCount] = {25, 50, 75, 100};
 
 // Dimensions en unités 96 DPI (zone cliente).
 constexpr int kClientWidth = 460;
-constexpr int kClientHeight = 865;
-constexpr int kContentHeight = 860;
+constexpr int kClientHeight = 942;
+constexpr int kContentHeight = 937;
 
 // Identifiants des contrôles.
 constexpr int kIdSync = 101;
@@ -123,13 +125,15 @@ constexpr int kIdImport = 129;
 constexpr int kIdLangAuto = 130;
 constexpr int kIdLangFr = 131;
 constexpr int kIdLangEn = 132;
-constexpr int kIdMax = 133;
+constexpr int kIdAbout = 133;
+constexpr int kIdMax = 134;
 
 // Identifiants du menu de la zone de notification.
 constexpr UINT kMenuOpen = 1;
 constexpr UINT kMenuSync = 2;
 constexpr UINT kMenuTimer = 3;
 constexpr UINT kMenuExit = 4;
+constexpr UINT kMenuAbout = 5;
 constexpr UINT kMenuBrightBase = 100;
 constexpr UINT kMenuKbdBase = 200;
 
@@ -139,6 +143,30 @@ bool g_english = false;
 
 const wchar_t* T(const wchar_t* fr, const wchar_t* en) {
     return g_english ? en : fr;
+}
+
+std::wstring BuildWindowTitle() {
+    wchar_t buffer[128];
+    _snwprintf_s(buffer, _TRUNCATE,
+                 T(L"KeyBacklight Sync %ls — rétroéclairage du clavier",
+                   L"KeyBacklight Sync %ls — keyboard backlight"),
+                 kAppVersion);
+    return buffer;
+}
+
+std::wstring BuildAboutText() {
+    std::wstring text = L"KeyBacklight Sync ";
+    text += kAppVersion;
+    text += T(
+        L"\nRétroéclairage du clavier synchronisé sur la luminosité de l'écran interne.\n\n"
+        L"Application Win32/C++20, réglages dans HKCU, aucun droit administrateur.\n"
+        L"Licence GPL-3.0-or-later — © 2026 Jean-Cyril Poiraud\n"
+        L"https://github.com/JC-LGMS/KeyBacklightSync",
+        L"\nKeyboard backlight synchronized with the internal screen brightness.\n\n"
+        L"Win32/C++20 application, settings in HKCU, no administrator rights required.\n"
+        L"GPL-3.0-or-later license — © 2026 Jean-Cyril Poiraud\n"
+        L"https://github.com/JC-LGMS/KeyBacklightSync");
+    return text;
 }
 
 // Tables de noms de niveaux localisées (indexables comme les anciens tableaux).
@@ -1032,7 +1060,8 @@ void RefreshTheme();
 void ScheduleNextTimer();
 void ReloadFromRegistry();
 void EnsureGuiCreated();
-void ShowThemedMessage(HWND owner, const std::wstring& message, bool error);
+void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
+                       const wchar_t* title = nullptr);
 
 int Px(int value) {
     return MulDiv(value, g.dpi, 96);
@@ -2082,6 +2111,12 @@ void OnMenuCommand(UINT cmd) {
         Refresh();
         return;
     }
+    if (cmd == kMenuAbout) {
+        ShowThemedMessage(g.window, BuildAboutText(), false,
+                          T(L"À propos de KeyBacklight Sync",
+                            L"About KeyBacklight Sync"));
+        return;
+    }
     if (cmd == kMenuExit) {
         g.quitting = true;
         PostMessageW(g.window, WM_CLOSE, 0, 0);
@@ -2133,6 +2168,9 @@ void ShowTrayMenu() {
                 T(L"Rétroéclairage du clavier", L"Keyboard backlight"));
 
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kMenuAbout,
+                T(L"À propos de KeyBacklight Sync…",
+                  L"About KeyBacklight Sync…"));
     AppendMenuW(menu, MF_STRING, kMenuExit, T(L"Quitter", L"Quit"));
 
     POINT pt{};
@@ -2328,6 +2366,7 @@ struct LayoutRects {
     RECT cardLang{};
     RECT cardParams{};
     RECT cardState{};
+    RECT cardAbout{};
     RECT control[kIdMax]{};
 };
 
@@ -2360,6 +2399,7 @@ LayoutRects ComputeLayout(int width, int height) {
     placeCard(l.cardLang, Px(62));
     placeCard(l.cardParams, Px(72));
     placeCard(l.cardState, Px(100));
+    placeCard(l.cardAbout, Px(72));
 
     const int switchW = Px(48);
     const int switchH = Px(32);
@@ -2460,6 +2500,13 @@ LayoutRects ComputeLayout(int width, int height) {
     l.control[kIdExport] = {pLeft, pY, pLeft + pBtnW, pY + pBtnH};
     l.control[kIdImport] = {pLeft + pBtnW + pGap, pY,
                             pLeft + pBtnW + pGap + pBtnW, pY + pBtnH};
+
+    // Carte « À propos ».
+    const int aBtnW = Px(100);
+    const int aBtnH = Px(28);
+    const int aLeft = l.cardAbout.right - Px(10) - aBtnW;
+    const int aY = l.cardAbout.top + (Px(72) - aBtnH) / 2;
+    l.control[kIdAbout] = {aLeft, aY, aLeft + aBtnW, aY + aBtnH};
     return l;
 }
 
@@ -2498,6 +2545,7 @@ void PaintWindow(HWND hwnd) {
         DrawCard(graphics, L.cardLang);
         DrawCard(graphics, L.cardParams);
         DrawCard(graphics, L.cardState);
+        DrawCard(graphics, L.cardAbout);
     }
 
     const UINT leftEllipsis =
@@ -2806,6 +2854,25 @@ void PaintWindow(HWND hwnd) {
         }
     }
 
+    // ---- Carte À propos ----
+    {
+        const int aboutL = L.cardAbout.left + Px(10);
+        const int titleRight = L.control[kIdAbout].left - Px(8);
+        r = {aboutL, L.cardAbout.top + Px(12), titleRight,
+             L.cardAbout.top + Px(36)};
+        DrawLabel(mem, T(L"À propos", L"About"), r, g.fontCardTitle,
+                  g.theme.text, leftEllipsis);
+        wchar_t versionText[96];
+        _snwprintf_s(versionText, _TRUNCATE,
+                     T(L"Version %ls — GPL-3.0-or-later",
+                       L"Version %ls — GPL-3.0-or-later"),
+                     kAppVersion);
+        r = {aboutL, L.cardAbout.top + Px(36), titleRight,
+             L.cardAbout.top + Px(58)};
+        DrawLabel(mem, versionText, r, g.fontSmall, g.theme.muted,
+                  leftEllipsis);
+    }
+
     BitBlt(dc, 0, 0, width, height, mem, 0, 0, SRCCOPY);
     SelectObject(mem, oldBitmap);
     DeleteObject(bitmap);
@@ -2941,9 +3008,9 @@ void Refresh() {
                    T(L"Exporter les paramètres", L"Export settings"));
     setControlName(kIdImport,
                    T(L"Importer les paramètres", L"Import settings"));
-    SetWindowTextW(g.window,
-                   T(L"KeyBacklight Sync — rétroéclairage du clavier",
-                     L"KeyBacklight Sync — keyboard backlight"));
+    setControlName(kIdAbout, T(L"À propos de KeyBacklight Sync",
+                               L"About KeyBacklight Sync"));
+    SetWindowTextW(g.window, BuildWindowTitle().c_str());
 
     EnsureTrayIcon();
     UpdateTrayTip();
@@ -3061,6 +3128,7 @@ void CreateControls(HWND hwnd) {
         {kIdLangAuto, T(L"Langue auto", L"Language auto")},
         {kIdLangFr, T(L"Langue française", L"French language")},
         {kIdLangEn, T(L"Langue anglaise", L"English language")},
+        {kIdAbout, L"À propos…"},
     };
     for (const Def& def : defs) {
         g.controls[def.id] = MakeButton(inst, hwnd, def.id, def.name);
@@ -3761,7 +3829,8 @@ void RunModalPopup(HWND popup, HWND owner) {
 
 // Message modal dessiné avec le thème courant (remplace MessageBox pour
 // l'export / l'import).
-void ShowThemedMessage(HWND owner, const std::wstring& message, bool error) {
+void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
+                       const wchar_t* title) {
     HINSTANCE inst = reinterpret_cast<HINSTANCE>(
         GetWindowLongPtrW(owner, GWLP_HINSTANCE));
     static bool classRegistered = false;
@@ -3808,11 +3877,14 @@ void ShowThemedMessage(HWND owner, const std::wstring& message, bool error) {
     int x = 0, y = 0, outerW = 0, outerH = 0;
     ComputePopupPlacement(owner, clientW, clientH, style, exStyle, x, y,
                           outerW, outerH);
+    const wchar_t* popupTitle =
+        title ? title
+              : (error ? T(L"KeyBacklight Sync — Erreur",
+                           L"KeyBacklight Sync — Error")
+                       : L"KeyBacklight Sync");
     HWND popup = CreateWindowExW(
-        exStyle, kMessageWindowClass,
-        error ? T(L"KeyBacklight Sync — Erreur", L"KeyBacklight Sync — Error")
-              : L"KeyBacklight Sync",
-        style, x, y, outerW, outerH, owner, nullptr, inst, &ctx);
+        exStyle, kMessageWindowClass, popupTitle, style, x, y, outerW, outerH,
+        owner, nullptr, inst, &ctx);
     if (!popup) {
         return;
     }
@@ -4033,6 +4105,10 @@ void OnCommand(int id, int code) {
         OnExportClicked();
     } else if (id == kIdImport) {
         OnImportClicked();
+    } else if (id == kIdAbout) {
+        ShowThemedMessage(g.window, BuildAboutText(), false,
+                          T(L"À propos de KeyBacklight Sync",
+                            L"About KeyBacklight Sync"));
     }
     Refresh();
     ScheduleNextTimer();
@@ -4289,11 +4365,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                          focus, g.fontSegment);
             return TRUE;
         }
-        if (id == kIdExport || id == kIdImport) {
-            DrawSegment(item->hDC, item->rcItem,
-                        id == kIdExport ? T(L"Exporter…", L"Export…")
-                                        : T(L"Importer…", L"Import…"),
-                        false, focus, g.fontSegment);
+        if (id == kIdExport || id == kIdImport || id == kIdAbout) {
+            const wchar_t* label =
+                id == kIdExport   ? T(L"Exporter…", L"Export…")
+                : id == kIdImport ? T(L"Importer…", L"Import…")
+                                  : T(L"À propos…", L"About…");
+            DrawSegment(item->hDC, item->rcItem, label, false, focus,
+                        g.fontSegment);
             return TRUE;
         }
         return FALSE;
@@ -4647,6 +4725,10 @@ int RunSelfCheck() {
                     L"interactive selection by number"));
     }
 
+    SelfCheck(wcsstr(BuildAboutText().c_str(), kAppVersion) != nullptr,
+              T(L"page À propos : version présente",
+                L"About text: version present"));
+
     const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     int screen = -1;
     const bool wmiOk = g_wmi.Init() && g_wmi.Read(screen);
@@ -4767,6 +4849,8 @@ void CliPrintUsage(DWORD stdId) {
             L"  theme auto|light|dark           Interface theme\n"
             L"  language auto|fr|en             Interface and CLI language\n"
             L"  autostart on|off                Start the app with Windows\n"
+            L"  version                         Show version\n"
+            L"  about                           Show application information\n"
             L"  export <file.ini>               Export settings to a file\n"
             L"  import <file.ini> [options]     Preview, choose, then import settings\n"
             L"      --dry-run | --preview       Show the preview only (no write)\n"
@@ -4797,6 +4881,8 @@ void CliPrintUsage(DWORD stdId) {
         L"  theme auto|light|dark           Thème de l'interface\n"
         L"  language auto|fr|en             Langue de l'interface et de la CLI\n"
         L"  autostart on|off                Démarrage de l'application avec Windows\n"
+        L"  version                         Affiche le numéro de version\n"
+        L"  about                           Affiche les informations sur l'application\n"
         L"  export <fichier.ini>            Exporte les paramètres vers un fichier\n"
         L"  import <fichier.ini> [options]  Affiche l'aperçu, fait choisir puis importe\n"
         L"      --dry-run | --preview       Affiche l'aperçu seulement (aucune écriture)\n"
@@ -4937,6 +5023,7 @@ bool CliStartGui(bool hidden) {
 }
 
 void CliPrintStatus(CliEnv& env) {
+    CliPrint(T(L"Version : %ls\n", L"Version: %ls\n"), kAppVersion);
     const HWND hwnd = CliFindWindow();
     if (hwnd) {
         DWORD pid = 0;
@@ -5032,6 +5119,14 @@ int CliMain(int argc, wchar_t** argv) {
     const std::wstring cmd = argv[1];
     if (cmd == L"help" || cmd == L"--help" || cmd == L"-h" || cmd == L"/?") {
         CliPrintUsage(STD_OUTPUT_HANDLE);
+        return 0;
+    }
+    if (cmd == L"version" || cmd == L"--version" || cmd == L"-v") {
+        CliPrint(L"KeyBacklight Sync %ls\n", kAppVersion);
+        return 0;
+    }
+    if (_wcsicmp(argv[1], L"about") == 0) {
+        CliPrint(L"%ls\n", BuildAboutText().c_str());
         return 0;
     }
     if (_wcsicmp(argv[1], L"selfcheck") == 0) {
@@ -5815,11 +5910,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     }
 
     HWND hwnd = CreateWindowExW(
-        exStyle, kWindowClass,
-        T(L"KeyBacklight Sync — rétroéclairage du clavier",
-          L"KeyBacklight Sync — keyboard backlight"),
-        style, windowX, windowY, outerW, outerH, nullptr, nullptr, instance,
-        nullptr);
+        exStyle, kWindowClass, BuildWindowTitle().c_str(), style, windowX,
+        windowY, outerW, outerH, nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
         g_wmi.Shutdown();
         if (SUCCEEDED(comHr)) {

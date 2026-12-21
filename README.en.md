@@ -20,7 +20,7 @@ by `EnergyDrv`).
   color, per-monitor DPI awareness, position memory, per-user settings in
   `HKCU`, no administrator rights required. The window is resizable and shows
   a vertical scrollbar when the screen is shorter than its default height
-  (865 DIP).
+  (942 DIP).
 - **Direct internal screen brightness control** (− / + in 5 % steps) and
   **manual keyboard backlight selection** (used when sync is disabled).
 - **Back-off timer**: turns the keyboard off after a configurable delay
@@ -55,6 +55,10 @@ by `EnergyDrv`).
   “Export…” / “Import…” in the **Settings** card of the interface, or CLI
   `export` / `import` commands). Import first shows a preview (current value →
   new value) and lets you choose which settings to import before confirming.
+- **Version number and About page**: version shown in the window title, the
+  **About** card, the **About KeyBacklight Sync** dialog (button, tray menu,
+  `KeyBacklightSyncCli.exe about`), `version`/`--version` and `status` in the
+  CLI.
 
 ## Usage
 
@@ -107,6 +111,8 @@ cd bin
 .\KeyBacklightSyncCli.exe import C:\path\KeyBacklightSync.ini             # preview, choice, confirmation
 .\KeyBacklightSyncCli.exe import C:\path\KeyBacklightSync.ini --all --yes
 .\KeyBacklightSyncCli.exe import C:\path\KeyBacklightSync.ini --only TimerSeconds,ThreshHigh --yes
+.\KeyBacklightSyncCli.exe version                   # version number
+.\KeyBacklightSyncCli.exe about                     # application information
 .\KeyBacklightSyncCli.exe selfcheck
 .\KeyBacklightSyncCli.exe help
 ```
@@ -237,8 +243,10 @@ or later (automatically located through `vswhere`), Windows SDK 10.0.19041 or
 later; compiled as C++20 (`/std:c++20`). Outputs in `bin\`: `KeyBacklightSync.exe`
 (GUI + tray, Windows subsystem) and `KeyBacklightSyncCli.exe` (command line,
 console subsystem). Prebuilt binaries are not tracked in the repository: they
-are published as GitHub Release assets. Close the app before rebuilding (the
-running executable is locked).
+are published as GitHub Release assets. The version number lives in
+`src\KeyBacklightSyncVersion.h` (rewritten by the workflow with the release tag
+before building). Close the app before rebuilding (the running executable is
+locked).
 
 On every push to `main` touching `src/` or `build.cmd`, GitHub Actions
 (`.github/workflows/release.yml`) rebuilds both executables, runs
@@ -276,8 +284,8 @@ commit (SHA) and Dependabot proposes updates weekly.
 - Multilingual: only French and English are available; `Auto` in English
   (non-French Windows display language) has not been tested on an actual
   English Windows installation (equivalent to `EN` mode). The main window is
-  865 DIP tall by default (including the Language card), with resizing and
-  automatic vertical scrolling on shorter screens.
+  942 DIP tall by default (including the Language and About cards), with
+  resizing and automatic vertical scrolling on shorter screens.
 - Continuous sync and the back-off timer only work while `KeyBacklightSync.exe`
   is running (notification area); without a resident instance, the CLI saves
   settings and only applies the immediate keyboard level or brightness.
@@ -314,6 +322,7 @@ commit (SHA) and Dependabot proposes updates weekly.
 ```
 build.cmd                  build both executables (icon included in the GUI exe)
 src\KeyBacklightSync.cpp      single source: GUI/tray + CLI (KEYBACKLIGHTSYNC_CLI) + engine, WMI, EnergyDrv
+src\KeyBacklightSyncVersion.h version number (KEYBACKLIGHTSYNC_VERSION)
 src\KeyBacklightSync.rc       icon resource
 src\Resource.h             import dialog control IDs
 src\KeyBacklightSync.ico      multi-size icon (16 to 256 px)

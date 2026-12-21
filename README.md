@@ -20,7 +20,7 @@ sont pas pilotés par `EnergyDrv`).
   d'accentuation Windows, adaptation aux DPI par moniteur, mémorisation de la
   position, réglages par utilisateur dans `HKCU`, aucun droit administrateur.
   La fenêtre est redimensionnable et affiche une barre de défilement verticale
-  quand l'écran est plus bas que sa hauteur par défaut (865 DIP).
+  quand l'écran est plus bas que sa hauteur par défaut (942 DIP).
 - **Réglage direct de la luminosité de l'écran interne** (− / + par pas de 5 %)
   et **choix manuel du rétroéclairage clavier** (utilisé quand le suivi est
   désactivé).
@@ -58,6 +58,10 @@ sont pas pilotés par `EnergyDrv`).
   commandes `export` / `import` de la CLI). L'import affiche d'abord un aperçu
   (valeur actuelle → nouvelle valeur) et permet de choisir les paramètres à
   importer avant validation.
+- **Numéro de version et page À propos** : version affichée dans le titre de la
+  fenêtre, la carte **À propos**, la boîte **À propos de KeyBacklight Sync**
+  (bouton, menu tray, `KeyBacklightSyncCli.exe about`), `version`/`--version`
+  et `status` en CLI.
 
 ## Utilisation
 
@@ -112,6 +116,8 @@ cd bin
 .\KeyBacklightSyncCli.exe import C:\chemin\KeyBacklightSync.ini             # aperçu, choix, confirmation
 .\KeyBacklightSyncCli.exe import C:\chemin\KeyBacklightSync.ini --all --yes
 .\KeyBacklightSyncCli.exe import C:\chemin\KeyBacklightSync.ini --only TimerSeconds,ThreshHigh --yes
+.\KeyBacklightSyncCli.exe version                   # numéro de version
+.\KeyBacklightSyncCli.exe about                     # informations sur l'application
 .\KeyBacklightSyncCli.exe selfcheck
 .\KeyBacklightSyncCli.exe help
 ```
@@ -248,7 +254,9 @@ version ultérieure (détection automatique par `vswhere`), Windows SDK
 `bin\` : `KeyBacklightSync.exe` (interface + tray, sous-système Windows) et
 `KeyBacklightSyncCli.exe` (ligne de commande, sous-système console). Les binaires
 précompilés ne sont pas versionnés dans le dépôt : ils sont publiés dans les
-assets des GitHub Releases. Fermer l'application avant de recompiler
+assets des GitHub Releases. Le numéro de version est défini dans
+`src\KeyBacklightSyncVersion.h` (réécrit par le workflow avec le tag de la
+release avant compilation). Fermer l'application avant de recompiler
 (l'exécutable en cours est verrouillé).
 
 À chaque push sur `main` touchant `src/` ou `build.cmd`, GitHub Actions
@@ -290,8 +298,8 @@ chaque semaine.
 - Multilingue : seuls le français et l'anglais sont disponibles ; le mode
   `Auto` en anglais (Windows d'affichage non français) n'a pas été testé sur un
   Windows réellement anglais (équivalent au mode `EN`). La fenêtre principale
-  mesure 865 DIP de haut par défaut (carte Langue incluse), avec redimensionnement
-  et défilement vertical automatique sur les écrans plus bas.
+  mesure 942 DIP de haut par défaut (cartes Langue et À propos incluses), avec
+  redimensionnement et défilement vertical automatique sur les écrans plus bas.
 - Le suivi continu et le minuteur d'extinction ne fonctionnent que si
   `KeyBacklightSync.exe` tourne (zone de notification) ; sans instance résidente,
   la CLI enregistre les réglages et applique seulement le niveau clavier ou la
@@ -333,6 +341,7 @@ chaque semaine.
 ```
 build.cmd                  compilation des deux exécutables (icône incluse dans la GUI)
 src\KeyBacklightSync.cpp      source unique : GUI/tray + CLI (KEYBACKLIGHTSYNC_CLI) + moteur, WMI, EnergyDrv
+src\KeyBacklightSyncVersion.h numéro de version (KEYBACKLIGHTSYNC_VERSION)
 src\KeyBacklightSync.rc       ressource icône
 src\Resource.h             identifiants des contrôles du dialogue d'import
 src\KeyBacklightSync.ico      icône multi-tailles (16 à 256 px)

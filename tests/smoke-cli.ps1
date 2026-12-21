@@ -7,6 +7,16 @@ if (-not (Test-Path $cli)) {
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("KeyBacklightSync-smoke-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
+    $versionText = (& $cli version | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+$') {
+        throw "version output invalid: $versionText"
+    }
+
+    $aboutText = (& $cli about | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $aboutText -notmatch 'KeyBacklight Sync \d+\.\d+\.\d+') {
+        throw "about output invalid"
+    }
+
     $ini = Join-Path $tmp 'import.ini'
     @('; smoke test', '[KeyBacklightSync]', 'ThreshLow=90') |
         Set-Content -Path $ini -Encoding ASCII

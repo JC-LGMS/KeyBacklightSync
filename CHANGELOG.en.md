@@ -55,8 +55,25 @@ All dates are in YYYY-MM-DD format.
   IdeaPad Pro 5 16APH8 (83AR); external keyboards are not controlled.
 - ⚠️ **Multilingual**: French and English only; `Auto` mode in
   English is not tested on a Windows with English UI language (equivalent to
-  `EN` mode); main window 865 DIP by default, resizable and
+  `EN` mode); main window 942 DIP by default, resizable and
   scrollable on shorter screens.
+
+## 2026-12-22 — Version number and About page
+
+### Additions
+
+- **Version**: `src\KeyBacklightSyncVersion.h` (`KEYBACKLIGHTSYNC_VERSION`,
+  currently `1.0.1`); shown in the window title, **About** card, **About
+  KeyBacklight Sync** dialog, CLI `status`, `version`/`--version`/`-v` and
+  `about`. The workflow rewrites the header with the release tag before
+  building.
+- **About page**: new **About** card in the main window (default height raised
+  to 942 DIP, scrolling kept), **About…** button, tray menu entry and themed
+  bilingual modal dialog (description, version, GPL-3.0-or-later license,
+  repository URL).
+- **CLI and tests**: `about` and `version` commands in help; self-check
+  verifying the version appears in the About text; CLI smoke tests extended to
+  `version` and `about`.
 
 ## 2026-12-21 — Renamed to KeyBacklight Sync
 
