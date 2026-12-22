@@ -59,6 +59,9 @@ bool ExtractTagImpl(const std::string& body, std::wstring& version) {
     for (size_t i = begin; i < end; ++i) {
         const char c = body[i];
         if (c == '.') {
+            if (!version.empty() && version.back() == L'.') {
+                return false;
+            }
             version.push_back(L'.');
         } else if (c >= '0' && c <= '9') {
             version.push_back(static_cast<wchar_t>(c));
@@ -76,18 +79,20 @@ bool ExtractReleaseTag(const std::string& body, std::wstring& version) {
 }
 
 bool CheckForUpdate(const wchar_t* appName, const wchar_t* repo,
-                    std::wstring& latestVersion, std::wstring& error) {
+                    std::wstring& latestVersion, UpdateError& error,
+                    DWORD& httpStatus) {
     latestVersion.clear();
-    error.clear();
+    error = UpdateError::None;
+    httpStatus = 0;
     if (!appName || !repo) {
-        error = L"invalid arguments";
+        error = UpdateError::InvalidArguments;
         return false;
     }
     HINTERNET session = WinHttpOpen(
         appName, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) {
-        error = L"network error";
+        error = UpdateError::Network;
         return false;
     }
     WinHttpSetTimeouts(session, 5000, 5000, 10000, 10000);
@@ -140,13 +145,14 @@ bool CheckForUpdate(const wchar_t* appName, const wchar_t* repo,
             if (ExtractReleaseTag(body, latestVersion)) {
                 ok = true;
             } else {
-                error = L"invalid response";
+                error = UpdateError::InvalidResponse;
             }
         } else {
-            error = L"HTTP " + std::to_wstring(status);
+            httpStatus = status;
+            error = UpdateError::Http;
         }
     } else {
-        error = L"network error";
+        error = UpdateError::Network;
     }
     if (request) {
         WinHttpCloseHandle(request);

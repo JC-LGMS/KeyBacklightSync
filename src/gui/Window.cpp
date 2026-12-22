@@ -7,20 +7,42 @@ namespace kbs {
 // ---------------------------------------------------------------------------
 // Commandes
 // ---------------------------------------------------------------------------
-void OnExportClicked() {
-    wchar_t path[MAX_PATH] = L"KeyBacklightSync.ini";
-    OPENFILENAMEW ofn{};
+void InitSettingsFileDialog(OPENFILENAMEW& ofn, wchar_t* path,
+                            const wchar_t* title, const wchar_t* filter,
+                            DWORD flags) {
+    ofn = {};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = g.window;
-    ofn.lpstrFilter = T(
-        L"Paramètres KeyBacklight Sync (*.ini)\0*.ini\0Tous les fichiers (*.*)\0*.*\0",
-        L"KeyBacklight Sync settings (*.ini)\0*.ini\0All files (*.*)\0*.*\0");
+    ofn.lpstrFilter = filter;
     ofn.lpstrFile = path;
     ofn.nMaxFile = MAX_PATH;
     ofn.lpstrDefExt = L"ini";
-    ofn.lpstrTitle = T(L"Exporter les paramètres", L"Export settings");
-    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER |
-                OFN_NOCHANGEDIR;
+    ofn.lpstrTitle = title;
+    ofn.Flags = flags;
+}
+
+HWND MakeOwnerDrawButton(HINSTANCE inst, HWND parent, int id,
+                         const wchar_t* text, const RECT& rc) {
+    HWND button = CreateWindowExW(
+        0, L"BUTTON", text,
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, rc.left, rc.top,
+        rc.right - rc.left, rc.bottom - rc.top, parent,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst, nullptr);
+    if (button) {
+        SetWindowSubclass(button, ButtonSubclassProc, 1, 0);
+    }
+    return button;
+}
+
+void OnExportClicked() {
+    wchar_t path[MAX_PATH] = L"KeyBacklightSync.ini";
+    OPENFILENAMEW ofn{};
+    InitSettingsFileDialog(
+        ofn, path, T(L"Exporter les paramètres", L"Export settings"),
+        T(L"Paramètres KeyBacklight Sync (*.ini)\0*.ini\0Tous les fichiers (*.*)\0*.*\0",
+          L"KeyBacklight Sync settings (*.ini)\0*.ini\0All files (*.*)\0*.*\0"),
+        OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER |
+            OFN_NOCHANGEDIR);
     if (!GetSaveFileNameW(&ofn)) {
         return;
     }
@@ -190,37 +212,17 @@ LRESULT CALLBACK ImportWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                 FormatSettingValue(key, ctx->preview.currentValue[key]) +
                 L" → " +
                 FormatSettingValue(key, ctx->preview.newValue[key]);
-            HWND ctl = CreateWindowExW(
-                0, L"BUTTON", name.c_str(),
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, rc.left,
-                rc.top, rc.right - rc.left, rc.bottom - rc.top, hwnd,
-                reinterpret_cast<HMENU>(
-                    static_cast<INT_PTR>(IDC_IMPORT_ROW_BASE + r)),
-                inst, nullptr);
-            if (ctl) {
-                SetWindowSubclass(ctl, ButtonSubclassProc, 1, 0);
-            }
-            ctx->checks[r] = ctl;
+            ctx->checks[r] = MakeOwnerDrawButton(
+                inst, hwnd, IDC_IMPORT_ROW_BASE + r, name.c_str(), rc);
         }
-        auto makeButton = [&](int id, const wchar_t* text,
-                              const RECT& rc) -> HWND {
-            HWND button = CreateWindowExW(
-                0, L"BUTTON", text,
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, rc.left,
-                rc.top, rc.right - rc.left, rc.bottom - rc.top, hwnd,
-                reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst,
-                nullptr);
-            if (button) {
-                SetWindowSubclass(button, ButtonSubclassProc, 1, 0);
-            }
-            return button;
-        };
-        ctx->toggle = makeButton(
-            IDC_IMPORT_TOGGLE, T(L"Tout décocher", L"Deselect all"),
-            ctx->toggleRect);
-        makeButton(IDOK, T(L"Importer la sélection", L"Import selected"),
-                   ctx->okRect);
-        makeButton(IDCANCEL, T(L"Annuler", L"Cancel"), ctx->cancelRect);
+        ctx->toggle = MakeOwnerDrawButton(
+            inst, hwnd, IDC_IMPORT_TOGGLE,
+            T(L"Tout décocher", L"Deselect all"), ctx->toggleRect);
+        MakeOwnerDrawButton(
+            inst, hwnd, IDOK,
+            T(L"Importer la sélection", L"Import selected"), ctx->okRect);
+        MakeOwnerDrawButton(inst, hwnd, IDCANCEL, T(L"Annuler", L"Cancel"),
+                            ctx->cancelRect);
         return 0;
     }
     case WM_ERASEBKGND:
@@ -451,20 +453,7 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         ctx = reinterpret_cast<ThemedMessageContext*>(cs->lpCreateParams);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA,
                           reinterpret_cast<LONG_PTR>(ctx));
-        auto makeButton = [&](int id, const wchar_t* text,
-                              const RECT& rc) -> HWND {
-            HWND button = CreateWindowExW(
-                0, L"BUTTON", text,
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, rc.left,
-                rc.top, rc.right - rc.left, rc.bottom - rc.top, hwnd,
-                reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-                cs->hInstance, nullptr);
-            if (button) {
-                SetWindowSubclass(button, ButtonSubclassProc, 1, 0);
-            }
-            return button;
-        };
-        makeButton(IDOK, L"OK", ctx->okRect);
+        MakeOwnerDrawButton(cs->hInstance, hwnd, IDOK, L"OK", ctx->okRect);
         return 0;
     }
     case WM_ERASEBKGND:
@@ -701,17 +690,12 @@ bool ShowImportDialog(HWND owner, ImportDialogContext& ctx) {
 void OnImportClicked() {
     wchar_t path[MAX_PATH] = L"";
     OPENFILENAMEW ofn{};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = g.window;
-    ofn.lpstrFilter = T(
-        L"Paramètres KeyBacklight Sync (*.ini)\0*.ini\0Tous les fichiers (*.*)\0*.*\0",
-        L"KeyBacklight Sync settings (*.ini)\0*.ini\0All files (*.*)\0*.*\0");
-    ofn.lpstrFile = path;
-    ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrDefExt = L"ini";
-    ofn.lpstrTitle = T(L"Importer les paramètres", L"Import settings");
-    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER |
-                OFN_NOCHANGEDIR;
+    InitSettingsFileDialog(
+        ofn, path, T(L"Importer les paramètres", L"Import settings"),
+        T(L"Paramètres KeyBacklight Sync (*.ini)\0*.ini\0Tous les fichiers (*.*)\0*.*\0",
+          L"KeyBacklight Sync settings (*.ini)\0*.ini\0All files (*.*)\0*.*\0"),
+        OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER |
+            OFN_NOCHANGEDIR);
     if (!GetOpenFileNameW(&ofn)) {
         return;
     }
@@ -750,12 +734,12 @@ void OnImportClicked() {
         ShowThemedMessage(g.window, error, true);
         return;
     }
+    ReloadFromRegistry();
     wchar_t message[600];
     _snwprintf_s(message, _TRUNCATE,
                  T(L"%d paramètre(s) importé(s) depuis :\n%ls",
                    L"%d setting(s) imported from:\n%ls"),
                  count, path);
-    ReloadFromRegistry();
     ShowThemedMessage(g.window, message, false);
 }
 
@@ -763,7 +747,6 @@ void OnImportClicked() {
 // Panneau « À propos »
 // ---------------------------------------------------------------------------
 constexpr wchar_t kAboutClass[] = L"KeyBacklightSyncAbout";
-constexpr UINT kMsgAboutUpdateDone = WM_APP + 8;
 
 HWND g_aboutWindow = nullptr;
 RECT g_aboutLink{};
@@ -777,13 +760,15 @@ bool g_aboutUpdateBusy = false;
 struct AboutUpdateResult {
     bool ok = false;
     std::wstring latest;
-    std::wstring error;
+    UpdateError error = UpdateError::None;
+    DWORD httpStatus = 0;
 };
 
 DWORD WINAPI AboutUpdateCheckThread(LPVOID param) {
     auto* result = new AboutUpdateResult();
     result->ok = CheckForUpdate(L"KeyBacklightSync", L"KeyBacklightSync",
-                                result->latest, result->error);
+                                result->latest, result->error,
+                                result->httpStatus);
     if (!PostMessageW(static_cast<HWND>(param), kMsgAboutUpdateDone, 0,
                       reinterpret_cast<LPARAM>(result))) {
         delete result;
@@ -1021,7 +1006,7 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                 g_aboutUpdateStatus =
                     std::wstring(T(L"Impossible de vérifier les mises à jour : ",
                                    L"Cannot check for updates: ")) +
-                    result->error;
+                    FormatUpdateError(result->error, result->httpStatus);
                 g_aboutReleaseUrl.clear();
             } else if (IsNewerVersion(result->latest, kAppVersion)) {
                 g_aboutUpdateStatus =
@@ -1081,6 +1066,7 @@ void ShowAbout() {
         SetForegroundWindow(g_aboutWindow);
         return;
     }
+    ComputeTheme();
     HINSTANCE inst = reinterpret_cast<HINSTANCE>(
         GetWindowLongPtrW(g.window, GWLP_HINSTANCE));
     static bool classRegistered = false;
@@ -1133,6 +1119,12 @@ void ShowAbout() {
             y = work.top;
         }
     }
+    // Depuis le tray, les polices de l'interface n'existent pas : en créer
+    // temporairement le temps du panneau modal.
+    const bool tempFonts = !g.guiCreated;
+    if (tempFonts) {
+        CreateAppFonts();
+    }
     EnableWindow(g.window, FALSE);
     g_aboutWindow = CreateWindowExW(
         WS_EX_DLGMODALFRAME, kAboutClass,
@@ -1141,6 +1133,9 @@ void ShowAbout() {
         nullptr, inst, nullptr);
     if (!g_aboutWindow) {
         EnableWindow(g.window, TRUE);
+        if (tempFonts && !g.guiCreated) {
+            DeleteAppFonts();
+        }
         return;
     }
     DWORD corner = 2;  // DWMWCP_ROUND
@@ -1155,6 +1150,9 @@ void ShowAbout() {
     }
     if (g_aboutWindow) {
         DestroyWindow(g_aboutWindow);
+    }
+    if (tempFonts && !g.guiCreated) {
+        DeleteAppFonts();
     }
     if (msg.message == WM_QUIT) {
         PostQuitMessage(static_cast<int>(msg.wParam));
@@ -1369,9 +1367,13 @@ void OnTimer() {
     }
     // En tray (interface non créée), le thème est recalculé à la réouverture
     // de la fenêtre (EnsureGuiCreated) au lieu d'être relu toutes les 60 s.
-    if (g.guiCreated && now >= g.lastThemeCheckMs + kThemeCheckMs) {
+    // L'horodatage doit avancer dans tous les cas, sinon ScheduleNextTimer
+    // reprogramme le timer à 20 ms dès que l'échéance est dépassée.
+    if (now >= g.lastThemeCheckMs + kThemeCheckMs) {
         g.lastThemeCheckMs = now;
-        RefreshTheme();
+        if (g.guiCreated) {
+            RefreshTheme();
+        }
     }
     // Repli capot : abonnement absent/échoué ou état initial inconnu.
     if ((!g.lidNotify || !g.engine.lidKnown) &&

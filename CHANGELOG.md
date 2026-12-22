@@ -58,6 +58,47 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 694 DIP par défaut (page Réglages
   principaux), redimensionnable et défilante sur les écrans plus bas.
 
+## 2026-12-22 - Version 1.0.9 : corrections d’audit
+
+### Corrections
+
+- **Timer en tray** : l’horodatage du contrôle thème avance à chaque échéance
+  même quand l’interface n’est pas créée ; plus de reprogrammation toutes les
+  20 ms après 60 s en tray.
+- **Panneau À propos depuis le tray** : polices créées temporairement si
+  l’interface n’existe pas (et thème recalculé), puis libérées à la fermeture.
+- **Configuration** : `PersistFields` libère le verrou
+  `Local\KeyBacklightSyncConfig` avant d’afficher l’erreur ; les lectures au
+  démarrage (et celles de `reset`, `import`, `brightness`) sont protégées par
+  `ConfigLock`.
+- **Réinitialisation** : efface aussi la clé Run de démarrage avec Windows et
+  `GuiX`/`GuiY` (position mémorisée).
+- **Import GUI** : le message de confirmation est formaté après rechargement de
+  la langue.
+- **Mises à jour** : erreurs renvoyées par code et formatées en français/anglais
+  (`erreur réseau`, `réponse invalide`, `HTTP N`) au lieu d’un texte anglais.
+- **CLI** : `CliPrint`/`CliError` n’ont plus de limite de 1024 caractères ;
+  écriture de configuration mutualisée (`CliEditConfig`) pour les commandes
+  sync/mouse/timer, delay, threshold, map et level.
+- **Nettoyage** : constante de message et identifiants de ressources inutilisés
+  supprimés ; helpers communs pour les boîtes de dialogue de fichiers et les
+  boutons owner-draw ; `ExtractReleaseTag` refuse les parties de version vides
+  (`v1..2`).
+- **CI** : les push touchant `tests/**`, `tools/**` ou le workflow lancent le
+  build et les tests ; la release automatique reste limitée aux changements de
+  `src/**` ou `build.cmd` (ou lancement manuel).
+
+### Tests
+
+- `build.cmd` OK ; `selfcheck` OK (dont tag `v1..2` refusé et messages d’erreur
+  de mise à jour) ; `tests\smoke-cli.ps1` OK.
+- `tests\smoke-gui.ps1` étendu : import GUI complet (sélecteur de fichier
+  natif, paire de seuils liée, avertissement si sélection vide, application et
+  confirmation), reset vérifiant l’effacement de l’autostart et de
+  `GuiX`/`GuiY` (valeur Run sauvegardée/restaurée).
+- Mesure tray après correction : 0,078 s de CPU pour 85 s de vie (stable après
+  le seuil de 60 s), contre 0,98 s pour 185 s avant correction.
+
 ## 2026-12-22 - Version 1.0.8 : thème non relu en tray
 
 ### Corrections

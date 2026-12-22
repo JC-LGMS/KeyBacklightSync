@@ -21,6 +21,14 @@ $regBackup = Join-Path ([IO.Path]::GetTempPath()) ("KeyBacklightSync-reg-" + [gu
 if ($hadKey) {
     & reg export 'HKCU\Software\KeyBacklightSync' $regBackup /y | Out-Null
 }
+$runPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$runName = 'KeyBacklightSync'
+$hadRun = $false
+$runValue = $null
+try {
+    $runValue = (Get-ItemProperty -Path $runPath -Name $runName -ErrorAction Stop).$runName
+    $hadRun = $true
+} catch {}
 function Get-RegDword([string]$Name, [int]$Default) {
     try {
         return [int](Get-ItemProperty -Path $regPath -Name $Name -ErrorAction Stop).$Name
@@ -44,13 +52,47 @@ using System.Runtime.InteropServices;
 public static class GuiSmoke {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder sb, int max);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, StringBuilder sb, int max);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr h, uint msg, IntPtr w, string l);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+    [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     public delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
+    public static string ClassOf(IntPtr h) {
+        var sb = new StringBuilder(128);
+        GetClassNameW(h, sb, 128);
+        return sb.ToString();
+    }
+    public static IntPtr FindTop(uint pid, string cls) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, l) => {
+            uint p;
+            GetWindowThreadProcessId(h, out p);
+            if (p == pid && IsWindowVisible(h) && ClassOf(h) == cls) {
+                found = h;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+    public static IntPtr FindChild(IntPtr parent, string cls, int id) {
+        IntPtr found = IntPtr.Zero;
+        EnumChildWindows(parent, (h, l) => {
+            if (ClassOf(h) == cls && GetDlgCtrlID(h) == id) {
+                found = h;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
     public static int Children(IntPtr h) {
         int n = 0;
         if (h == IntPtr.Zero) return 0;
@@ -182,11 +224,22 @@ try {
     }
     if (-not $restored) { throw 'timer toggle did not restore initial value' }
 
-    # CLI write then reset to defaults.
+    # CLI write then reset to defaults (including autostart and window position).
     & $cli threshold low 30 | Out-Null
     if ($LASTEXITCODE -ne 0 -or (Get-RegDword 'ThreshLow' 25) -ne 30) {
         throw 'threshold write failed'
     }
+    New-Item -Path $regPath -Force | Out-Null
+    New-ItemProperty -Path $regPath -Name 'GuiX' -Value 123 -PropertyType DWord -Force | Out-Null
+    New-ItemProperty -Path $regPath -Name 'GuiY' -Value 456 -PropertyType DWord -Force | Out-Null
+    & $cli autostart on | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'autostart enable failed' }
+    $runSet = $false
+    try {
+        $null = (Get-ItemProperty -Path $runPath -Name $runName -ErrorAction Stop).$runName
+        $runSet = $true
+    } catch {}
+    if (-not $runSet) { throw 'autostart key missing after enable' }
     & $cli reset --yes | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'reset command failed' }
     $defaults = Wait-Until {
@@ -197,6 +250,76 @@ try {
         (Get-RegDword 'GuiTheme' 0) -eq 0
     }
     if (-not $defaults) { throw 'reset did not restore default settings' }
+    $cleared = Wait-Until {
+        $runGone = $false
+        try {
+            $null = (Get-ItemProperty -Path $runPath -Name $runName -ErrorAction Stop).$runName
+        } catch {
+            $runGone = $true
+        }
+        $runGone -and
+        -not (Get-ItemProperty -Path $regPath -Name 'GuiX' -ErrorAction SilentlyContinue) -and
+        -not (Get-ItemProperty -Path $regPath -Name 'GuiY' -ErrorAction SilentlyContinue)
+    }
+    if (-not $cleared) { throw 'reset did not clear autostart or window position' }
+
+    # Real GUI import: native file picker, linked threshold rows, empty warning, apply.
+    $guiImportFile = Join-Path ([IO.Path]::GetTempPath()) ("KeyBacklightSync-gui-import-" + [guid]::NewGuid().ToString('N') + '.ini')
+    try {
+        @('[KeyBacklightSync]', 'ThreshLow=50') |
+            Set-Content -Path $guiImportFile -Encoding ASCII
+        [GuiSmoke]::PostMessageW($hwnd, 0x0111, [IntPtr]129, [IntPtr]::Zero) | Out-Null
+        $fileDialog = [IntPtr]::Zero
+        $gotFileDialog = Wait-Until {
+            $script:fileDialog = [GuiSmoke]::FindTop([uint32]$proc.Id, '#32770')
+            $script:fileDialog -ne [IntPtr]::Zero
+        }
+        if (-not $gotFileDialog) { throw 'import file dialog not found' }
+        $edit = [GuiSmoke]::FindChild($fileDialog, 'Edit', 1148)
+        if ($edit -eq [IntPtr]::Zero) {
+            $edit = [GuiSmoke]::FindChild($fileDialog, 'Edit', 1152)
+        }
+        if ($edit -eq [IntPtr]::Zero) { throw 'import file dialog edit not found' }
+        [GuiSmoke]::SendMessageW($edit, 0x000C, [IntPtr]::Zero, $guiImportFile) | Out-Null
+        [GuiSmoke]::PostMessageW($fileDialog, 0x0111, [IntPtr]1, [IntPtr]::Zero) | Out-Null
+        $importDlg = [IntPtr]::Zero
+        $gotImportDlg = Wait-Until {
+            $script:importDlg = [GuiSmoke]::FindTop([uint32]$proc.Id, 'KeyBacklightSyncImportWindow')
+            $script:importDlg -ne [IntPtr]::Zero
+        }
+        if (-not $gotImportDlg) { throw 'import preview dialog not found' }
+        # Unchecking one threshold row unchecks the linked row; OK with none keeps the dialog open.
+        [GuiSmoke]::PostMessageW($importDlg, 0x0111, [IntPtr]1100, [IntPtr]::Zero) | Out-Null
+        Start-Sleep -Milliseconds 150
+        [GuiSmoke]::PostMessageW($importDlg, 0x0111, [IntPtr]1, [IntPtr]::Zero) | Out-Null
+        Start-Sleep -Milliseconds 250
+        if (-not [GuiSmoke]::IsWindow($importDlg)) {
+            throw 'import dialog accepted an empty selection'
+        }
+        # Rechecking the other threshold row rechecks both; OK applies the pair.
+        [GuiSmoke]::PostMessageW($importDlg, 0x0111, [IntPtr]1101, [IntPtr]::Zero) | Out-Null
+        Start-Sleep -Milliseconds 150
+        [GuiSmoke]::PostMessageW($importDlg, 0x0111, [IntPtr]1, [IntPtr]::Zero) | Out-Null
+        $applied = Wait-Until {
+            -not [GuiSmoke]::IsWindow($importDlg) -and
+            (Get-RegDword 'ThreshLow' 25) -eq 50 -and
+            (Get-RegDword 'ThreshHigh' 60) -eq 60
+        }
+        if (-not $applied) { throw 'GUI import did not apply threshold pair' }
+        $msgWnd = [IntPtr]::Zero
+        $gotMsg = Wait-Until {
+            $script:msgWnd = [GuiSmoke]::FindTop([uint32]$proc.Id, 'KeyBacklightSyncMessageWindow')
+            $script:msgWnd -ne [IntPtr]::Zero
+        }
+        if (-not $gotMsg) { throw 'import confirmation not shown' }
+        [GuiSmoke]::PostMessageW($msgWnd, 0x0111, [IntPtr]1, [IntPtr]::Zero) | Out-Null
+        $closedMsg = Wait-Until {
+            [GuiSmoke]::FindTop([uint32]$proc.Id, 'KeyBacklightSyncMessageWindow') -eq [IntPtr]::Zero
+        }
+        if (-not $closedMsg) { throw 'import confirmation did not close' }
+    } finally {
+        Remove-Item $guiImportFile -Force -ErrorAction SilentlyContinue
+    }
 
     # Real CLI import writes HKCU and switches the CLI output language.
     $importFile = Join-Path ([IO.Path]::GetTempPath()) ("KeyBacklightSync-import-" + [guid]::NewGuid().ToString('N') + '.ini')
@@ -257,6 +380,12 @@ try {
         }
     } elseif (Test-Path $regPath) {
         Remove-Item $regPath -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    if ($hadRun) {
+        if (-not (Test-Path $runPath)) { New-Item -Path $runPath -Force | Out-Null }
+        Set-ItemProperty -Path $runPath -Name $runName -Value $runValue
+    } else {
+        Remove-ItemProperty -Path $runPath -Name $runName -ErrorAction SilentlyContinue
     }
     Remove-Item $regBackup -Force -ErrorAction SilentlyContinue
 }

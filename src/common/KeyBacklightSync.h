@@ -54,7 +54,7 @@ constexpr UINT kMsgBrightnessChanged = WM_APP + 4;
 constexpr UINT kMsgActivity = WM_APP + 5;
 constexpr UINT kMsgReload = WM_APP + 6;
 constexpr UINT kMsgQuit = WM_APP + 7;
-constexpr UINT kMsgUpdateDone = WM_APP + 8;
+constexpr UINT kMsgAboutUpdateDone = WM_APP + 8;
 constexpr UINT kTrayIconId = 1;
 constexpr UINT_PTR kTimerId = 1;
 
@@ -849,6 +849,7 @@ bool ComputeTheme();
 HRESULT SetDwmAttribute(HWND hwnd, DWORD attribute, LPCVOID value, DWORD size);
 void ApplyDarkTitleBar(HWND hwnd);
 std::wstring BuildDiagnosticText();
+std::wstring FormatUpdateError(UpdateError error, DWORD httpStatus);
 bool EnergyIoctl(uint32_t function, uint32_t& result);
 bool ProbeKeyboard(uint32_t& capability);
 bool ReadKeyboardLevel(int& level);

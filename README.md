@@ -71,7 +71,8 @@ sont pas pilotés par `EnergyDrv`).
   `version`/`--version` et `status` en CLI. Même présentation et mêmes boutons
   dans TraySlim et WindowShadowTuner.
 - **Réinitialisation** : bouton **Réinitialiser…** (confirmation) et commande
-  `reset [--yes|-y]` pour rétablir les valeurs par défaut.
+  `reset [--yes|-y]` pour rétablir les valeurs par défaut, y compris le
+  démarrage avec Windows et la position mémorisée de la fenêtre.
 - **Diagnostic** : carte **Diagnostic** (mode WMI événements/repli 1 s/
   indisponible, EnergyDrv, dernière erreur) et lignes dédiées dans `status`
   (disponibilité WMI, EnergyDrv, dernière erreur WMI, écriture HKCU ou hook
@@ -284,19 +285,21 @@ la version calculée ; en local, dernier tag avec suffixe `-dev`/`-dirty` si
 HEAD n'est pas exactement sur un tag). Aucun fichier de version n'est commité.
 Fermer l'application avant de recompiler (l'exécutable en cours est verrouillé).
 
-À chaque push sur `main` touchant `src/` ou `build.cmd`, GitHub Actions
-(`.github/workflows/release.yml`) calcule la version patch suivante à partir du
-dernier tag `vX.Y.Z`, recompile les deux exécutables avec cette version, exécute
+À chaque push sur `main` touchant `src/`, `build.cmd`, `tests/`, `tools/` ou
+`.github/workflows/release.yml`, GitHub Actions
+(`.github/workflows/release.yml`) recompile les deux exécutables, exécute
 `KeyBacklightSyncCli.exe selfcheck` et les tests CLI/GUI (`tests\smoke-cli.ps1`,
-`tests\smoke-gui.ps1`), vérifie que le binaire annonce bien la version du tag,
-puis publie automatiquement une release taguée avec les binaires,
-`SHA256SUMS.txt` et l’archive portable
-`KeyBacklightSync-vX.Y.Z-win64.zip`. Un
-push qui ne modifie que la documentation ou le workflow ne déclenche pas de
-release. Les pull requests exécutent le build, le selfcheck et les tests
-CLI/GUI sans publier de release, avec un jeton en lecture seule. Le workflow
-peut aussi être lancé manuellement. `actions/checkout` est épinglé à une
-version précise (SHA) et Dependabot propose ses mises à jour chaque semaine.
+`tests\smoke-gui.ps1`). Si le push modifie `src/` ou `build.cmd`, le workflow
+calcule la version patch suivante à partir du dernier tag `vX.Y.Z`, recompile
+avec cette version, vérifie que le binaire annonce bien la version du tag, puis
+publie automatiquement une release taguée avec les binaires, `SHA256SUMS.txt`
+et l’archive portable `KeyBacklightSync-vX.Y.Z-win64.zip`. Un push limité aux
+tests, aux outils ou au workflow exécute donc les tests sans publier de
+release ; un push qui ne modifie que la documentation ne déclenche rien. Les
+pull requests exécutent le build, le selfcheck et les tests CLI/GUI sans
+publier de release, avec un jeton en lecture seule. Le workflow peut aussi être
+lancé manuellement. `actions/checkout` est épinglé à une version précise (SHA)
+et Dependabot propose ses mises à jour chaque semaine.
 
 ## Limites connues
 
@@ -387,7 +390,7 @@ tools\version.ps1          génère build\Version.generated.h depuis les tags Gi
 .github\workflows\release.yml  compilation, selfcheck, tests CLI et release automatique
 .github\dependabot.yml     mises à jour hebdomadaires des GitHub Actions
 tests\smoke-cli.ps1        tests de fumée CLI (version, help, dry-run, --only, export)
-tests\smoke-gui.ps1        tests de fumée GUI (tray, pages, redimensionnement/défilement, import, reset, fermeture, réouverture)
+tests\smoke-gui.ps1        tests de fumée GUI (tray, pages, redimensionnement/défilement, import CLI/GUI, reset, fermeture, réouverture)
 README.md                  documentation en français (par défaut)
 README.en.md               documentation en anglais
 LICENSE                    GPL-3.0

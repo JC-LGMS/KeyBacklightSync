@@ -243,6 +243,7 @@ bool ResetAllSettings(std::wstring& error) {
     const int oldLang =
         ClampInt(static_cast<int>(ReadDword(L"Language", 0)), 0, 2);
     const DWORD oldLastError = ReadDword(L"LastError", 0);
+    const bool oldAutostart = RunEntryExists();
     Config defaults;
     NormalizeConfig(defaults);
     if (!SaveConfig(defaults)) {
@@ -264,6 +265,15 @@ bool ResetAllSettings(std::wstring& error) {
         WriteDword(L"LastError", oldLastError);
         return false;
     }
+    if (oldAutostart && !SetAutostart(false)) {
+        SaveConfig(oldCfg);
+        WriteDword(L"GuiTheme", static_cast<DWORD>(oldTheme));
+        WriteDword(L"Language", static_cast<DWORD>(oldLang));
+        WriteDword(L"LastError", oldLastError);
+        return false;
+    }
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, kRegSubKey, L"GuiX");
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, kRegSubKey, L"GuiY");
     error.clear();
     return true;
 }
@@ -902,6 +912,21 @@ std::wstring BuildDiagnosticText() {
     return text;
 }
 
+std::wstring FormatUpdateError(UpdateError error, DWORD httpStatus) {
+    switch (error) {
+    case UpdateError::InvalidArguments:
+        return T(L"arguments invalides", L"invalid arguments");
+    case UpdateError::Network:
+        return T(L"erreur réseau", L"network error");
+    case UpdateError::Http:
+        return L"HTTP " + std::to_wstring(httpStatus);
+    case UpdateError::InvalidResponse:
+        return T(L"réponse invalide", L"invalid response");
+    default:
+        return T(L"erreur inconnue", L"unknown error");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Rétroéclairage clavier (Lenovo EnergyDrv)
 // ---------------------------------------------------------------------------
@@ -1356,41 +1381,49 @@ void ShowError(const wchar_t* text) {
 // d'échec, prévient et recharge la configuration réellement enregistrée.
 bool PersistFields(
     std::initializer_list<std::pair<const wchar_t*, DWORD>> fields) {
-    ConfigLock lock;
-    bool ok = lock.acquired();
-    if (ok) {
-        std::vector<DWORD> oldValues;
-        oldValues.reserve(fields.size());
-        for (const auto& field : fields) {
-            oldValues.push_back(ReadDword(field.first, 0));
-        }
-        size_t written = 0;
-        for (const auto& field : fields) {
-            if (!WriteDword(field.first, field.second)) {
-                ok = false;
-                break;
-            }
-            ++written;
-        }
-        if (!ok) {
-            size_t index = 0;
+    bool ok = false;
+    {
+        ConfigLock lock;
+        ok = lock.acquired();
+        if (ok) {
+            std::vector<DWORD> oldValues;
+            oldValues.reserve(fields.size());
             for (const auto& field : fields) {
-                if (index >= written) {
+                oldValues.push_back(ReadDword(field.first, 0));
+            }
+            size_t written = 0;
+            for (const auto& field : fields) {
+                if (!WriteDword(field.first, field.second)) {
+                    ok = false;
                     break;
                 }
-                WriteDword(field.first, oldValues[index]);
-                ++index;
+                ++written;
             }
+            if (!ok) {
+                size_t index = 0;
+                for (const auto& field : fields) {
+                    if (index >= written) {
+                        break;
+                    }
+                    WriteDword(field.first, oldValues[index]);
+                    ++index;
+                }
+            }
+        }
+        if (ok) {
+            ClearDiagError(DiagError::ConfigWrite);
         }
     }
     if (ok) {
-        ClearDiagError(DiagError::ConfigWrite);
         return true;
     }
     SetDiagError(DiagError::ConfigWrite);
     ShowError(T(L"Impossible d'enregistrer la configuration.",
                 L"Cannot save configuration."));
-    g.cfg = LoadConfig();
+    {
+        ConfigLock lock;
+        g.cfg = LoadConfig();
+    }
     g.cfg.autostartWanted = RunEntryExists();
     return false;
 }

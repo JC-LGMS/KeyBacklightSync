@@ -184,7 +184,16 @@ int RunSelfCheck() {
                     L"response without tag rejected"));
         SelfCheck(!ExtractReleaseTag("{\"tag_name\":\"v1.2.x\"}", tag),
                   T(L"tag invalide refusé", L"invalid tag rejected"));
+        SelfCheck(!ExtractReleaseTag("{\"tag_name\":\"v1..2\"}", tag),
+                  T(L"tag à points vides refusé",
+                    L"tag with empty version part rejected"));
     }
+    SelfCheck(
+        FormatUpdateError(UpdateError::Http, 503).find(L"503") !=
+                std::wstring::npos &&
+            FormatUpdateError(UpdateError::Network, 0) !=
+                FormatUpdateError(UpdateError::InvalidResponse, 0),
+        T(L"messages d'erreur de mise à jour", L"update error messages"));
 
     const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     int screen = -1;
@@ -300,10 +309,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     }
 
-    g.cfg = LoadConfig();
-    g.cfg.autostartWanted = RunEntryExists();
-    g_lastError = LoadDiagError();
-    g.themeMode = ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
+    {
+        ConfigLock lock;
+        g.cfg = LoadConfig();
+        g.cfg.autostartWanted = RunEntryExists();
+        g_lastError = LoadDiagError();
+        g.themeMode =
+            ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
+    }
 
     ComputeTheme();
     GdiplusStartupInput gdiplusInput;

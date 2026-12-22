@@ -58,6 +58,43 @@ All dates are in YYYY-MM-DD format.
   `EN` mode); main window 694 DIP by default (Main settings page), resizable
   and scrollable on shorter screens.
 
+## 2026-12-22 - Version 1.0.9: audit fixes
+
+### Fixes
+
+- **Tray timer**: the theme check timestamp advances at every deadline even when
+  the interface is not created; no more 20 ms rescheduling after 60 s in tray.
+- **About panel from tray**: fonts are created temporarily when the interface
+  does not exist (and the theme is recomputed), then freed on close.
+- **Configuration**: `PersistFields` releases the
+  `Local\KeyBacklightSyncConfig` lock before showing the error; startup reads
+  (and `reset`, `import`, `brightness` reads) are protected by `ConfigLock`.
+- **Reset**: also clears the start-with-Windows Run entry and `GuiX`/`GuiY`
+  (saved window position).
+- **GUI import**: the confirmation message is formatted after the language is
+  reloaded.
+- **Updates**: errors are returned as codes and formatted in French/English
+  (`erreur réseau`, `réponse invalide`, `HTTP N`) instead of English text.
+- **CLI**: `CliPrint`/`CliError` no longer have a 1024-character limit; shared
+  configuration write helper (`CliEditConfig`) for sync/mouse/timer, delay,
+  threshold, map and level commands.
+- **Cleanup**: unused message constant and resource IDs removed; shared helpers
+  for file dialogs and owner-draw buttons; `ExtractReleaseTag` rejects empty
+  version parts (`v1..2`).
+- **CI**: pushes touching `tests/**`, `tools/**` or the workflow run the build
+  and tests; automatic release remains limited to `src/**` or `build.cmd`
+  changes (or manual dispatch).
+
+### Tests
+
+- `build.cmd` OK; `selfcheck` OK (including rejected `v1..2` tag and update
+  error messages); `tests\smoke-cli.ps1` OK.
+- `tests\smoke-gui.ps1` extended: full GUI import (native file picker, linked
+  threshold pair, empty-selection warning, apply and confirmation), reset
+  checking autostart and `GuiX`/`GuiY` clearing (Run value backed up/restored).
+- Tray measurement after the fix: 0.078 s CPU over 85 s uptime (stable after the
+  60 s threshold), versus 0.98 s over 185 s before the fix.
+
 ## 2026-12-22 - Version 1.0.8: no theme refresh in tray
 
 ### Fixes

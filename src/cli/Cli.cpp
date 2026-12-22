@@ -31,22 +31,32 @@ void CliWriteStream(DWORD stdId, const wchar_t* text) {
               nullptr);
 }
 
+void CliPrintV(DWORD stdId, const wchar_t* format, va_list args) {
+    va_list copy;
+    va_copy(copy, args);
+    const int needed = _vscwprintf(format, copy);
+    va_end(copy);
+    if (needed <= 0) {
+        return;
+    }
+    std::wstring text(static_cast<size_t>(needed) + 1, L'\0');
+    _vsnwprintf_s(text.data(), text.size(), _TRUNCATE, format, args);
+    text.resize(static_cast<size_t>(needed));
+    CliWriteStream(stdId, text.c_str());
+}
+
 void CliPrint(const wchar_t* format, ...) {
-    wchar_t buffer[1024];
     va_list args;
     va_start(args, format);
-    _vsnwprintf_s(buffer, _TRUNCATE, format, args);
+    CliPrintV(STD_OUTPUT_HANDLE, format, args);
     va_end(args);
-    CliWriteStream(STD_OUTPUT_HANDLE, buffer);
 }
 
 void CliError(const wchar_t* format, ...) {
-    wchar_t buffer[1024];
     va_list args;
     va_start(args, format);
-    _vsnwprintf_s(buffer, _TRUNCATE, format, args);
+    CliPrintV(STD_ERROR_HANDLE, format, args);
     va_end(args);
-    CliWriteStream(STD_ERROR_HANDLE, buffer);
 }
 
 void CliPrintUsage(DWORD stdId) {
@@ -207,6 +217,26 @@ void CliNotifyReload(HWND hwnd) {
 bool CliWriteField(const wchar_t* name, DWORD value) {
     ConfigLock lock;
     return lock.acquired() && WriteDword(name, value);
+}
+
+template <typename Mutate>
+bool CliEditConfig(Mutate mutate, Config& saved) {
+    ConfigLock lock;
+    if (!lock.acquired()) {
+        CliError(T(L"Impossible d'enregistrer la configuration.\n",
+                   L"Cannot save configuration.\n"));
+        return false;
+    }
+    Config cfg = LoadConfig();
+    mutate(cfg);
+    NormalizeConfig(cfg);
+    if (!SaveConfig(cfg)) {
+        CliError(T(L"Impossible d'enregistrer la configuration.\n",
+                   L"Cannot save configuration.\n"));
+        return false;
+    }
+    saved = cfg;
+    return true;
 }
 
 // Écrit la configuration puis l'applique : rechargement à chaud de l'instance
@@ -383,11 +413,13 @@ int CliMain(int argc, wchar_t** argv) {
     }
     if (_wcsicmp(argv[1], L"update-check") == 0) {
         std::wstring latest;
-        std::wstring updateError;
-        if (!CheckForUpdate(L"KeyBacklightSync", L"KeyBacklightSync", latest, updateError)) {
+        UpdateError updateError = UpdateError::None;
+        DWORD updateHttpStatus = 0;
+        if (!CheckForUpdate(L"KeyBacklightSync", L"KeyBacklightSync", latest,
+                            updateError, updateHttpStatus)) {
             CliError(T(L"Impossible de vérifier les mises à jour : %ls\n",
                        L"Cannot check for updates: %ls\n"),
-                     updateError.c_str());
+                     FormatUpdateError(updateError, updateHttpStatus).c_str());
             return 1;
         }
         if (IsNewerVersion(latest, kAppVersion)) {
@@ -441,7 +473,12 @@ int CliMain(int argc, wchar_t** argv) {
             return 1;
         }
         LoadLanguageFromRegistry();
-        CliWriteConfigAndApply(LoadConfig());
+        Config resetCfg;
+        {
+            ConfigLock lock;
+            resetCfg = LoadConfig();
+        }
+        CliWriteConfigAndApply(resetCfg);
         CliPrint(T(L"Paramètres réinitialisés aux valeurs par défaut.\n",
                    L"Settings reset to defaults.\n"));
         return 0;
@@ -453,11 +490,6 @@ int CliMain(int argc, wchar_t** argv) {
             return false;
         }
         return true;
-    };
-    auto saveFailed = []() {
-        CliError(T(L"Impossible d'enregistrer la configuration.\n",
-                   L"Cannot save configuration.\n"));
-        return 1;
     };
 
     if (_wcsicmp(argv[1], L"status") == 0) {
@@ -550,22 +582,18 @@ int CliMain(int argc, wchar_t** argv) {
             return 1;
         }
         Config cfg;
-        {
-            ConfigLock lock;
-            if (!lock.acquired()) {
-                return saveFailed();
-            }
-            cfg = LoadConfig();
-            if (_wcsicmp(argv[1], L"sync") == 0) {
-                cfg.syncEnabled = on;
-            } else if (_wcsicmp(argv[1], L"mouse") == 0) {
-                cfg.mouseActivity = on;
-            } else {
-                cfg.timerEnabled = on;
-            }
-            if (!SaveConfig(cfg)) {
-                return saveFailed();
-            }
+        if (!CliEditConfig(
+                [&](Config& c) {
+                    if (_wcsicmp(argv[1], L"sync") == 0) {
+                        c.syncEnabled = on;
+                    } else if (_wcsicmp(argv[1], L"mouse") == 0) {
+                        c.mouseActivity = on;
+                    } else {
+                        c.timerEnabled = on;
+                    }
+                },
+                cfg)) {
+            return 1;
         }
         CliWriteConfigAndApply(cfg);
         if (_wcsicmp(argv[1], L"sync") == 0) {
@@ -599,17 +627,8 @@ int CliMain(int argc, wchar_t** argv) {
             return 1;
         }
         Config cfg;
-        {
-            ConfigLock lock;
-            if (!lock.acquired()) {
-                return saveFailed();
-            }
-            cfg = LoadConfig();
-            cfg.timerSeconds = seconds;
-            NormalizeConfig(cfg);
-            if (!SaveConfig(cfg)) {
-                return saveFailed();
-            }
+        if (!CliEditConfig([&](Config& c) { c.timerSeconds = seconds; }, cfg)) {
+            return 1;
         }
         CliWriteConfigAndApply(cfg);
         CliPrint(T(L"Délai d'inactivité : %d s\n",
@@ -635,28 +654,16 @@ int CliMain(int argc, wchar_t** argv) {
             return 1;
         }
         Config cfg;
-        {
-            ConfigLock lock;
-            if (!lock.acquired()) {
-                return saveFailed();
-            }
-            cfg = LoadConfig();
-            if (low) {
-                cfg.threshLow = percent;
-            } else {
-                cfg.threshHigh = percent;
-            }
-            NormalizeConfig(cfg);
-            if (low) {
-                cfg.threshLow =
-                    ClampInt(cfg.threshLow, 0, cfg.threshHigh - kThresholdStep);
-            } else {
-                cfg.threshHigh =
-                    ClampInt(cfg.threshHigh, cfg.threshLow + kThresholdStep, 100);
-            }
-            if (!SaveConfig(cfg)) {
-                return saveFailed();
-            }
+        if (!CliEditConfig(
+                [&](Config& c) {
+                    if (low) {
+                        c.threshLow = percent;
+                    } else {
+                        c.threshHigh = percent;
+                    }
+                },
+                cfg)) {
+            return 1;
         }
         CliWriteConfigAndApply(cfg);
         CliPrint(
@@ -684,27 +691,23 @@ int CliMain(int argc, wchar_t** argv) {
                        L"Expected range: low, mid or high.\n"));
             return 1;
         }
+        const wchar_t* rangeName =
+            _wcsicmp(argv[2], L"low") == 0   ? T(L"basse", L"low")
+            : _wcsicmp(argv[2], L"mid") == 0 ? T(L"moyenne", L"middle")
+                                             : T(L"haute", L"high");
         Config cfg;
-        const wchar_t* rangeName = nullptr;
-        {
-            ConfigLock lock;
-            if (!lock.acquired()) {
-                return saveFailed();
-            }
-            cfg = LoadConfig();
-            if (_wcsicmp(argv[2], L"low") == 0) {
-                cfg.levelLow = level;
-                rangeName = T(L"basse", L"low");
-            } else if (_wcsicmp(argv[2], L"mid") == 0) {
-                cfg.levelMid = level;
-                rangeName = T(L"moyenne", L"middle");
-            } else {
-                cfg.levelHigh = level;
-                rangeName = T(L"haute", L"high");
-            }
-            if (!SaveConfig(cfg)) {
-                return saveFailed();
-            }
+        if (!CliEditConfig(
+                [&](Config& c) {
+                    if (_wcsicmp(argv[2], L"low") == 0) {
+                        c.levelLow = level;
+                    } else if (_wcsicmp(argv[2], L"mid") == 0) {
+                        c.levelMid = level;
+                    } else {
+                        c.levelHigh = level;
+                    }
+                },
+                cfg)) {
+            return 1;
         }
         CliWriteConfigAndApply(cfg);
         CliPrint(T(L"Plage %ls : %ls\n", L"%ls range: %ls\n"), rangeName,
@@ -722,17 +725,13 @@ int CliMain(int argc, wchar_t** argv) {
             return 1;
         }
         Config cfg;
-        {
-            ConfigLock lock;
-            if (!lock.acquired()) {
-                return saveFailed();
-            }
-            cfg = LoadConfig();
-            cfg.manualLevel = level;
-            cfg.syncEnabled = false;
-            if (!SaveConfig(cfg)) {
-                return saveFailed();
-            }
+        if (!CliEditConfig(
+                [&](Config& c) {
+                    c.manualLevel = level;
+                    c.syncEnabled = false;
+                },
+                cfg)) {
+            return 1;
         }
         CliWriteConfigAndApply(cfg);
         CliPrint(T(L"Clavier : %ls (mode manuel, suivi écran désactivé)\n",
@@ -786,7 +785,11 @@ int CliMain(int argc, wchar_t** argv) {
             bool lidKnown = false;
             const bool lidOpen = QueryLidState(lidKnown);
             if (lidOpen && lidKnown) {
-                Config cfg = LoadConfig();
+                Config cfg;
+                {
+                    ConfigLock lock;
+                    cfg = LoadConfig();
+                }
                 uint32_t capability = 0;
                 if (ProbeKeyboard(capability)) {
                     const int level = cfg.syncEnabled
@@ -1046,8 +1049,12 @@ int CliMain(int argc, wchar_t** argv) {
             CliError(L"%ls\n", error.c_str());
             return 1;
         }
-        LoadLanguageFromRegistry();
-        const Config cfg = LoadConfig();
+        Config cfg;
+        {
+            ConfigLock lock;
+            LoadLanguageFromRegistry();
+            cfg = LoadConfig();
+        }
         CliWriteConfigAndApply(cfg);
         CliPrint(T(L"%d paramètre(s) importé(s) depuis : %ls\n",
                    L"%d setting(s) imported from: %ls\n"),

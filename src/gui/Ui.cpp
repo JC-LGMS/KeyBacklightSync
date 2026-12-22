@@ -1390,7 +1390,9 @@ void EnsureGuiCreated() {
     // l'interface pour prendre en compte un changement survenu entre-temps.
     ComputeTheme();
     g.lastThemeCheckMs = GetTickCount64();
-    CreateAppFonts();
+    if (!g.fontSmall) {
+        CreateAppFonts();
+    }
     CreateControls(g.window);
     ApplyDarkTitleBar(g.window);
     RECT client;

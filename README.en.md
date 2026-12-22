@@ -67,7 +67,8 @@ by `EnergyDrv`).
   `KeyBacklightSyncCli.exe about`), `version`/`--version` and `status` in the
   CLI. Same layout and buttons in TraySlim and WindowShadowTuner.
 - **Reset**: **Reset…** button (confirmation) and `reset [--yes|-y]` command
-  to restore defaults.
+  to restore defaults, including start with Windows and the saved window
+  position.
 - **Diagnostics**: **Diagnostics** card (WMI events/1 s fallback/unavailable,
   EnergyDrv, last error) and dedicated `status` lines (WMI availability,
   EnergyDrv, last WMI, HKCU write or keyboard hook error).
@@ -271,18 +272,20 @@ time (in CI, from the computed version; locally, latest tag with `-dev`/`-dirty`
 suffix when HEAD is not exactly on a tag). No version file is committed. Close
 the app before rebuilding (the running executable is locked).
 
-On every push to `main` touching `src/` or `build.cmd`, GitHub Actions
-(`.github/workflows/release.yml`) computes the next patch version from the
-latest `vX.Y.Z` tag, rebuilds both executables with that version, runs
+On every push to `main` touching `src/`, `build.cmd`, `tests/`, `tools/` or
+`.github/workflows/release.yml`, GitHub Actions
+(`.github/workflows/release.yml`) rebuilds both executables and runs
 `KeyBacklightSyncCli.exe selfcheck` and the CLI/GUI tests (`tests\smoke-cli.ps1`,
-`tests\smoke-gui.ps1`), checks that the binary reports the tag version, then
-automatically publishes a tagged release with the binaries, `SHA256SUMS.txt`
-and the portable archive `KeyBacklightSync-vX.Y.Z-win64.zip`.
-Documentation-only or workflow-only pushes do not trigger a release. Pull
-requests run the build, self-check and CLI/GUI tests without publishing a
-release, with a read-only token. The workflow can also be run manually.
-`actions/checkout` is pinned to an exact commit (SHA) and Dependabot proposes
-updates weekly.
+`tests\smoke-gui.ps1`). If the push changes `src/` or `build.cmd`, the workflow
+computes the next patch version from the latest `vX.Y.Z` tag, rebuilds with that
+version, checks that the binary reports the tag version, then automatically
+publishes a tagged release with the binaries, `SHA256SUMS.txt` and the portable
+archive `KeyBacklightSync-vX.Y.Z-win64.zip`. A push limited to tests, tools or
+the workflow therefore runs the tests without publishing a release; a
+documentation-only push triggers nothing. Pull requests run the build,
+self-check and CLI/GUI tests without publishing a release, with a read-only
+token. The workflow can also be run manually. `actions/checkout` is pinned to an
+exact commit (SHA) and Dependabot proposes updates weekly.
 
 ## Known limitations
 
@@ -365,7 +368,7 @@ tools\version.ps1          generates build\Version.generated.h from Git tags / A
 .github\workflows\release.yml  build, self-check, CLI tests and automatic release
 .github\dependabot.yml     weekly GitHub Actions updates
 tests\smoke-cli.ps1        CLI smoke tests (version, help, dry-run, --only, export)
-tests\smoke-gui.ps1        GUI smoke tests (tray, pages, resize/scroll, import, reset, close, reopen)
+tests\smoke-gui.ps1        GUI smoke tests (tray, pages, resize/scroll, CLI/GUI import, reset, close, reopen)
 README.md                  documentation in French (default)
 README.en.md               documentation in English
 LICENSE                    GPL-3.0
