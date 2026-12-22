@@ -456,23 +456,20 @@ LayoutRects ComputeLayout(int width, int height) {
     const int margin = Px(10);
     const int gap = Px(5);
     const int cardW = width - 2 * margin;
-    int y = margin - g.scrollY;
+    const int pageGap = Px(4);
+    const int pageBtnH = Px(32);
+    const int pageBtnW = (width - 2 * margin - pageGap) / 2;
+    l.control[kIdPageMain] = {margin, margin, margin + pageBtnW,
+                              margin + pageBtnH};
+    l.control[kIdPageAdvanced] = {margin + pageBtnW + pageGap, margin,
+                                  margin + 2 * pageBtnW + pageGap,
+                                  margin + pageBtnH};
+    const int pageTop = margin + pageBtnH + Px(8);
+    int y = pageTop - g.scrollY;
     auto placeCard = [&](RECT& r, int h) {
         r = {margin, y, margin + cardW, y + h};
         y = r.bottom + gap;
     };
-    placeCard(l.cardSync, Px(220));
-    placeCard(l.cardTimer, Px(150));
-    placeCard(l.cardManual, Px(72));
-    placeCard(l.cardAutostart, Px(72));
-    placeCard(l.cardTheme, Px(62));
-    placeCard(l.cardLang, Px(62));
-    placeCard(l.cardParams, Px(72));
-    placeCard(l.cardState, Px(100));
-    placeCard(l.cardDiag, Px(62));
-    placeCard(l.cardReset, Px(62));
-    placeCard(l.cardAbout, Px(72));
-
     const int switchW = Px(48);
     const int switchH = Px(32);
     auto placeSwitch = [&](const RECT& card, int id) {
@@ -480,67 +477,82 @@ LayoutRects ComputeLayout(int width, int height) {
                          card.right - Px(10), card.top + Px(20) + switchH};
     };
 
-    // Carte « Suivi écran → clavier ».
-    const int syncInnerL = l.cardSync.left + Px(10);
-    const int syncInnerR = l.cardSync.right - Px(10);
-    placeSwitch(l.cardSync, kIdSync);
-    PlaceStepper(l.control[kIdBrightDec], l.control[kIdBrightInc],
-                 l.cardSync.top + Px(74), syncInnerR);
+    if (g.currentPage == 0) {
+        placeCard(l.cardSync, Px(220));
+        placeCard(l.cardTimer, Px(150));
+        placeCard(l.cardManual, Px(72));
+        placeCard(l.cardAutostart, Px(72));
+        placeCard(l.cardState, Px(100));
 
-    const int segW = Px(54);
-    const int segH = Px(24);
-    const int segGap = Px(3);
-    const int segTotal = 3 * segW + 2 * segGap;
-    const int mapSegLeft = syncInnerR - segTotal;
-    const int mapRowsTop = l.cardSync.top + Px(112);
-    const int mapRowH = Px(32);
-    for (int row = 0; row < 3; ++row) {
-        const int rowTop = mapRowsTop + row * mapRowH;
-        const int segY = rowTop + (mapRowH - segH) / 2;
-        for (int level = 0; level < 3; ++level) {
-            const int x = mapSegLeft + level * (segW + segGap);
-            l.control[kIdMapBase + row * 3 + level] = {x, segY, x + segW,
-                                                       segY + segH};
+        // Carte « Suivi écran → clavier ».
+        const int syncInnerL = l.cardSync.left + Px(10);
+        const int syncInnerR = l.cardSync.right - Px(10);
+        placeSwitch(l.cardSync, kIdSync);
+        PlaceStepper(l.control[kIdBrightDec], l.control[kIdBrightInc],
+                     l.cardSync.top + Px(74), syncInnerR);
+        const int segW = Px(54);
+        const int segH = Px(24);
+        const int segGap = Px(3);
+        const int segTotal = 3 * segW + 2 * segGap;
+        const int mapSegLeft = syncInnerR - segTotal;
+        const int mapRowsTop = l.cardSync.top + Px(112);
+        const int mapRowH = Px(32);
+        for (int row = 0; row < 3; ++row) {
+            const int rowTop = mapRowsTop + row * mapRowH;
+            const int segY = rowTop + (mapRowH - segH) / 2;
+            for (int level = 0; level < 3; ++level) {
+                const int x = mapSegLeft + level * (segW + segGap);
+                l.control[kIdMapBase + row * 3 + level] = {
+                    x, segY, x + segW, segY + segH};
+            }
         }
+        const int threshX = syncInnerL + Px(60);
+        const int threshBtnW = Px(24);
+        const int threshValW = Px(44);
+        auto placeThreshStepper = [&](int row, int idDec, int idInc) {
+            const int rowTop = mapRowsTop + row * mapRowH;
+            const int cy = rowTop + (mapRowH - Px(24)) / 2;
+            const int decX = threshX;
+            const int incX = decX + threshBtnW + Px(4) + threshValW + Px(4);
+            l.control[idDec] = {decX, cy, decX + threshBtnW, cy + Px(24)};
+            l.control[idInc] = {incX, cy, incX + threshBtnW, cy + Px(24)};
+        };
+        placeThreshStepper(0, kIdT1Dec, kIdT1Inc);
+        placeThreshStepper(1, kIdT2Dec, kIdT2Inc);
+
+        // Carte « Minuteur d'extinction ».
+        placeSwitch(l.cardTimer, kIdTimer);
+        PlaceStepper(l.control[kIdDelayDec], l.control[kIdDelayInc],
+                     l.cardTimer.top + Px(74), l.cardTimer.right - Px(10));
+        l.control[kIdMouseActivity] = {
+            l.cardTimer.right - Px(10) - switchW, l.cardTimer.top + Px(108),
+            l.cardTimer.right - Px(10), l.cardTimer.top + Px(108) + switchH};
+
+        // Carte « Clavier (mode manuel) ».
+        const int mSegW = Px(54);
+        const int mSegH = Px(28);
+        const int mGap = Px(3);
+        const int mTotal = 3 * mSegW + 2 * mGap;
+        const int mLeft = l.cardManual.right - Px(10) - mTotal;
+        const int mY = l.cardManual.top + (Px(72) - mSegH) / 2;
+        for (int level = 0; level < 3; ++level) {
+            const int x = mLeft + level * (mSegW + mGap);
+            l.control[kIdManualBase + level] = {x, mY, x + mSegW, mY + mSegH};
+        }
+
+        // Carte « Démarrer avec Windows ».
+        placeSwitch(l.cardAutostart, kIdAutostart);
+        return l;
     }
-    const int threshX = syncInnerL + Px(60);
-    const int threshBtnW = Px(24);
-    const int threshValW = Px(44);
-    auto placeThreshStepper = [&](int row, int idDec, int idInc) {
-        const int rowTop = mapRowsTop + row * mapRowH;
-        const int cy = rowTop + (mapRowH - Px(24)) / 2;
-        const int decX = threshX;
-        const int incX = decX + threshBtnW + Px(4) + threshValW + Px(4);
-        l.control[idDec] = {decX, cy, decX + threshBtnW, cy + Px(24)};
-        l.control[idInc] = {incX, cy, incX + threshBtnW, cy + Px(24)};
-    };
-    placeThreshStepper(0, kIdT1Dec, kIdT1Inc);
-    placeThreshStepper(1, kIdT2Dec, kIdT2Inc);
 
-    // Carte « Minuteur d'extinction ».
-    placeSwitch(l.cardTimer, kIdTimer);
-    PlaceStepper(l.control[kIdDelayDec], l.control[kIdDelayInc],
-                 l.cardTimer.top + Px(74), l.cardTimer.right - Px(10));
-    l.control[kIdMouseActivity] = {
-        l.cardTimer.right - Px(10) - switchW, l.cardTimer.top + Px(108),
-        l.cardTimer.right - Px(10), l.cardTimer.top + Px(108) + switchH};
+    placeCard(l.cardTheme, Px(62));
+    placeCard(l.cardLang, Px(62));
+    placeCard(l.cardParams, Px(72));
+    placeCard(l.cardDiag, Px(62));
+    placeCard(l.cardReset, Px(62));
+    placeCard(l.cardAbout, Px(72));
 
-    // Carte « Clavier (mode manuel) ».
-    const int mSegW = Px(54);
-    const int mSegH = Px(28);
-    const int mGap = Px(3);
-    const int mTotal = 3 * mSegW + 2 * mGap;
-    const int mLeft = l.cardManual.right - Px(10) - mTotal;
-    const int mY = l.cardManual.top + (Px(72) - mSegH) / 2;
-    for (int level = 0; level < 3; ++level) {
-        const int x = mLeft + level * (mSegW + mGap);
-        l.control[kIdManualBase + level] = {x, mY, x + mSegW, mY + mSegH};
-    }
-
-    // Carte « Démarrer avec Windows ».
-    placeSwitch(l.cardAutostart, kIdAutostart);
-
-    // Carte « Thème ».
+    // Carte « Thème » et carte « Langue ».
     const int tSegW = Px(56);
     const int tSegH = Px(28);
     const int tGap = Px(4);
@@ -552,8 +564,6 @@ LayoutRects ComputeLayout(int width, int height) {
         const int x = tLeft + i * (tSegW + tGap);
         l.control[themeIds[i]] = {x, tY, x + tSegW, tY + tSegH};
     }
-
-    // Carte « Langue ».
     const int lLeft = l.cardLang.right - Px(10) - tTotal;
     const int lY = l.cardLang.top + (Px(62) - tSegH) / 2;
     const int langIds[3] = {kIdLangAuto, kIdLangFr, kIdLangEn};
@@ -616,29 +626,34 @@ void PaintWindow(HWND hwnd) {
         graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
         SolidBrush background(GdiColor(g.theme.bg));
         graphics.FillRectangle(&background, 0, 0, width, height);
-        DrawCard(graphics, L.cardSync);
-        DrawCard(graphics, L.cardTimer);
-        DrawCard(graphics, L.cardManual);
-        DrawCard(graphics, L.cardAutostart);
-        DrawCard(graphics, L.cardTheme);
-        DrawCard(graphics, L.cardLang);
-        DrawCard(graphics, L.cardParams);
-        DrawCard(graphics, L.cardState);
-        DrawCard(graphics, L.cardDiag);
-        DrawCard(graphics, L.cardReset);
-        DrawCard(graphics, L.cardAbout);
+        if (g.currentPage == 0) {
+            DrawCard(graphics, L.cardSync);
+            DrawCard(graphics, L.cardTimer);
+            DrawCard(graphics, L.cardManual);
+            DrawCard(graphics, L.cardAutostart);
+            DrawCard(graphics, L.cardState);
+        } else {
+            DrawCard(graphics, L.cardTheme);
+            DrawCard(graphics, L.cardLang);
+            DrawCard(graphics, L.cardParams);
+            DrawCard(graphics, L.cardDiag);
+            DrawCard(graphics, L.cardReset);
+            DrawCard(graphics, L.cardAbout);
+        }
     }
 
     const UINT leftEllipsis =
         DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS;
     const UINT centered =
         DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;
+    RECT r{};
 
+    if (g.currentPage == 0) {
     // ---- Carte Suivi écran → clavier ----
     const int syncL = L.cardSync.left + Px(10);
     const int syncTitleRight = L.control[kIdSync].left - Px(8);
-    RECT r = {syncL, L.cardSync.top + Px(10), syncTitleRight,
-              L.cardSync.top + Px(34)};
+    r = {syncL, L.cardSync.top + Px(10), syncTitleRight,
+         L.cardSync.top + Px(34)};
     DrawLabel(mem, T(L"Suivi écran → clavier", L"Screen → keyboard sync"), r,
               g.fontCardTitle, g.theme.text, leftEllipsis);
 
@@ -804,6 +819,8 @@ void PaintWindow(HWND hwnd) {
                   r, g.fontSmall, g.theme.muted, leftEllipsis);
     }
 
+    }
+    if (g.currentPage != 0) {
     // ---- Carte Thème ----
     {
         const int themeL = L.cardTheme.left + Px(10);
@@ -860,6 +877,8 @@ void PaintWindow(HWND hwnd) {
                   r, g.fontSmall, g.theme.muted, leftEllipsis);
     }
 
+    }
+    if (g.currentPage == 0) {
     // ---- Carte État : grille de 3 colonnes x 2 lignes ----
     {
         const int sx = L.cardState.left + Px(12);
@@ -935,6 +954,8 @@ void PaintWindow(HWND hwnd) {
         }
     }
 
+    }
+    if (g.currentPage != 0) {
     // ---- Carte Diagnostic ----
     {
         const int diagL = L.cardDiag.left + Px(10);
@@ -982,6 +1003,7 @@ void PaintWindow(HWND hwnd) {
              L.cardAbout.top + Px(58)};
         DrawLabel(mem, versionText, r, g.fontSmall, g.theme.muted,
                   leftEllipsis);
+    }
     }
 
     BitBlt(dc, 0, 0, width, height, mem, 0, 0, SRCCOPY);
@@ -1150,6 +1172,10 @@ void Refresh(bool forceGui) {
                                    L"Reset settings"));
         setControlName(kIdAbout, T(L"À propos de KeyBacklight Sync",
                                    L"About KeyBacklight Sync"));
+        setControlName(kIdPageMain,
+                       T(L"Réglages principaux", L"Main settings"));
+        setControlName(kIdPageAdvanced,
+                       T(L"Réglages secondaires", L"Other settings"));
         wchar_t title[128];
         FormatWindowTitle(title, _countof(title));
         SetWindowTextW(g.window, title);
@@ -1286,6 +1312,8 @@ void CreateControls(HWND hwnd) {
         {kIdLangEn, T(L"Langue anglaise", L"English language")},
         {kIdReset, L"Réinitialiser…"},
         {kIdAbout, L"À propos…"},
+        {kIdPageMain, T(L"Réglages principaux", L"Main settings")},
+        {kIdPageAdvanced, T(L"Réglages secondaires", L"Other settings")},
     };
     for (const Def& def : defs) {
         g.controls[def.id] = MakeButton(inst, hwnd, def.id, def.name);
@@ -1312,8 +1340,16 @@ void Layout(int width, int height) {
         const RECT& r = L.control[id];
         const int w = r.right - r.left;
         const int h = r.bottom - r.top;
+        const bool ctlVisible =
+            (GetWindowLongW(ctl, GWL_STYLE) & WS_VISIBLE) != 0;
         if (w <= 0 || h <= 0) {
+            if (ctlVisible) {
+                ShowWindow(ctl, SW_HIDE);
+            }
             continue;
+        }
+        if (!ctlVisible) {
+            ShowWindow(ctl, SW_SHOWNA);
         }
         if (hdwp) {
             hdwp = DeferWindowPos(hdwp, ctl, nullptr, r.left, r.top, w, h,
@@ -1332,7 +1368,8 @@ void Layout(int width, int height) {
 }
 
 int LayoutContentHeight() {
-    return Px(kContentHeight);
+    return Px(g.currentPage == 0 ? kContentHeightMain
+                                 : kContentHeightAdvanced);
 }
 
 void UpdateScrollBar(HWND hwnd, int clientH) {

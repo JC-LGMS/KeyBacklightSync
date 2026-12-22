@@ -41,6 +41,7 @@ public static class GuiSmoke {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder sb, int max);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
     public delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
     public static int Children(IntPtr h) {
@@ -87,9 +88,9 @@ try {
 
     & $cli open | Out-Null
     $opened = Wait-Until {
-        [GuiSmoke]::IsWindowVisible($hwnd) -and [GuiSmoke]::Children($hwnd) -ge 34
+        [GuiSmoke]::IsWindowVisible($hwnd) -and [GuiSmoke]::Children($hwnd) -ge 36
     }
-    if (-not $opened) { throw 'window did not open with 34 controls' }
+    if (-not $opened) { throw 'window did not open with 36 controls' }
     $title = [GuiSmoke]::Title($hwnd)
     if ($title -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+ ') {
         throw "unexpected title: $title"
@@ -98,6 +99,32 @@ try {
     if (-not [GuiSmoke]::HasText($hwnd, $syncPattern)) {
         throw "sync control accessible name not refreshed: $([GuiSmoke]::Texts($hwnd) | Select-Object -First 3 | Join-String -Separator ' | ')"
     }
+
+    # Two-page navigation: main settings by default, then advanced and back.
+    $pageMain = [GuiSmoke]::GetDlgItem($hwnd, 135)
+    $pageAdvanced = [GuiSmoke]::GetDlgItem($hwnd, 136)
+    if (-not [GuiSmoke]::IsWindowVisible($pageMain) -or
+        -not [GuiSmoke]::IsWindowVisible($pageAdvanced)) {
+        throw 'page buttons not visible'
+    }
+    if (-not [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 101)) -or
+        [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 133))) {
+        throw 'unexpected initial page'
+    }
+    [GuiSmoke]::PostMessageW($hwnd, 0x0111, [IntPtr]136, [IntPtr]::Zero) | Out-Null
+    $switched = Wait-Until {
+        -not [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 101)) -and
+        [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 133)) -and
+        [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 128))
+    }
+    if (-not $switched) { throw 'page switch to other settings failed' }
+    [GuiSmoke]::PostMessageW($hwnd, 0x0111, [IntPtr]135, [IntPtr]::Zero) | Out-Null
+    $back = Wait-Until {
+        [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 101)) -and
+        -not [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 133)) -and
+        -not [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 128))
+    }
+    if (-not $back) { throw 'page switch back to main settings failed' }
 
     # Timer toggle writes HKCU and refreshes the accessible name; toggle back.
     $initialTimer = Get-RegDword 'TimerEnabled' 1
@@ -143,9 +170,9 @@ try {
 
     & $cli open | Out-Null
     $reopened = Wait-Until {
-        [GuiSmoke]::IsWindowVisible($hwnd) -and [GuiSmoke]::Children($hwnd) -ge 34
+        [GuiSmoke]::IsWindowVisible($hwnd) -and [GuiSmoke]::Children($hwnd) -ge 36
     }
-    if (-not $reopened) { throw 'window did not reopen with 34 controls' }
+    if (-not $reopened) { throw 'window did not reopen with 36 controls' }
     if (-not [GuiSmoke]::HasText($hwnd, $syncPattern)) {
         throw "sync control accessible name not refreshed after reopen: $([GuiSmoke]::Texts($hwnd) | Select-Object -First 3 | Join-String -Separator ' | ')"
     }

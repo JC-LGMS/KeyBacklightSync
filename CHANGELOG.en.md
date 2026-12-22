@@ -55,8 +55,23 @@ All dates are in YYYY-MM-DD format.
   IdeaPad Pro 5 16APH8 (83AR); external keyboards are not controlled.
 - ⚠️ **Multilingual**: French and English only; `Auto` mode in
   English is not tested on a Windows with English UI language (equivalent to
-  `EN` mode); main window 1076 DIP by default, resizable and
-  scrollable on shorter screens.
+  `EN` mode); main window 694 DIP by default (Main settings page), resizable
+  and scrollable on shorter screens.
+
+## 2026-12-22 — Version 1.0.5: two-page interface
+
+### Changes
+
+- **Navigation**: two segmented buttons at the top of the window — **Main
+  settings** (default page: screen → keyboard sync, timer, manual keyboard,
+  start with Windows, status) and **Other settings** (theme, language,
+  settings, diagnostics, reset, About).
+- **Layout**: only cards and controls of the active page are laid out and
+  visible; `Layout` hides controls from the other page; painting and scrollbar
+  follow the page; default height reduced to 694 DIP (472 DIP for the other
+  page).
+- **Tests**: GUI smoke test checks the initial page, switching to the other
+  page (visible/hidden controls) and switching back (36 controls total).
 
 ## 2026-12-22 — Version 1.0.4: reset, diagnostics, updates, archive and modules
 

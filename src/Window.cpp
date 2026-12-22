@@ -833,6 +833,20 @@ void OnCommand(int id, int code) {
     if (code != BN_CLICKED) {
         return;
     }
+    if (id == kIdPageMain || id == kIdPageAdvanced) {
+        const int page = id == kIdPageMain ? 0 : 1;
+        if (g.currentPage != page) {
+            g.currentPage = page;
+            g.scrollY = 0;
+            RECT client;
+            GetClientRect(g.window, &client);
+            UpdateScrollBar(g.window, client.bottom);
+            Layout(client.right, client.bottom);
+            g.hasLastState = false;
+            Refresh();
+        }
+        return;
+    }
     if (id == kIdSync) {
         g.cfg.syncEnabled = !g.cfg.syncEnabled;
         if (PersistField(L"SyncEnabled", g.cfg.syncEnabled ? 1 : 0)) {
@@ -1158,6 +1172,16 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         auto* item = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
         const bool focus = (item->itemState & ODS_FOCUS) != 0;
         const int id = static_cast<int>(item->CtlID);
+        if (id == kIdPageMain || id == kIdPageAdvanced) {
+            const bool main = id == kIdPageMain;
+            DrawSegment(
+                item->hDC, item->rcItem,
+                main ? T(L"Réglages principaux", L"Main settings")
+                     : T(L"Réglages secondaires", L"Other settings"),
+                main ? g.currentPage == 0 : g.currentPage == 1, focus,
+                g.fontSegment);
+            return TRUE;
+        }
         if (id == kIdSync) {
             DrawSwitch(item->hDC, item->rcItem, g.cfg.syncEnabled, focus);
             return TRUE;

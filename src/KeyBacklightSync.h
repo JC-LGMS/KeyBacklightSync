@@ -84,8 +84,9 @@ constexpr int kBrightPresets[kBrightPresetCount] = {25, 50, 75, 100};
 
 // Dimensions en unités 96 DPI (zone cliente).
 constexpr int kClientWidth = 460;
-constexpr int kClientHeight = 1076;
-constexpr int kContentHeight = 1071;
+constexpr int kClientHeight = 694;
+constexpr int kContentHeightMain = 689;
+constexpr int kContentHeightAdvanced = 472;
 
 enum class DiagError : DWORD {
     None = 0,
@@ -121,7 +122,9 @@ constexpr int kIdLangFr = 131;
 constexpr int kIdLangEn = 132;
 constexpr int kIdAbout = 133;
 constexpr int kIdReset = 134;
-constexpr int kIdMax = 135;
+constexpr int kIdPageMain = 135;
+constexpr int kIdPageAdvanced = 136;
+constexpr int kIdMax = 137;
 
 // Identifiants du menu de la zone de notification.
 constexpr UINT kMenuOpen = 1;
@@ -787,6 +790,7 @@ struct App {
     ULONGLONG lastLidPollMs = 0;
     ULONGLONG lastWmiSubscribeRetryMs = 0;
     int scrollY = 0;
+    int currentPage = 0;
 };
 
 extern App g;

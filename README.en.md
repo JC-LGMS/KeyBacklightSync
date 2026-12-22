@@ -20,7 +20,7 @@ by `EnergyDrv`).
   color, per-monitor DPI awareness, position memory, per-user settings in
   `HKCU`, no administrator rights required. The window is resizable and shows
   a vertical scrollbar when the screen is shorter than its default height
-  (1076 DIP).
+  (694 DIP).
 - **Direct internal screen brightness control** (− / + in 5 % steps) and
   **manual keyboard backlight selection** (used when sync is disabled).
 - **Back-off timer**: turns the keyboard off after a configurable delay
@@ -55,6 +55,10 @@ by `EnergyDrv`).
   “Export…” / “Import…” in the **Settings** card of the interface, or CLI
   `export` / `import` commands). Import first shows a preview (current value →
   new value) and lets you choose which settings to import before confirming.
+- **Two-page interface**: the **Main settings** page (screen → keyboard sync,
+  timer, manual keyboard, start with Windows, status) is shown by default;
+  the **Other settings** page groups theme, language, settings,
+  diagnostics, reset and About.
 - **Version number and About page**: version shown in the window title, the
   **About** card, the **About KeyBacklight Sync** dialog (**Project page** and
   **Check for updates** buttons, tray menu, `KeyBacklightSyncCli.exe about`),
@@ -181,7 +185,7 @@ then:
   installation is retried every 5 s; raw mouse input registration is also
   retried if it fails.
 - **Lazy interface creation**: when started with `--tray`, the hidden window
-  creates no fonts or 34 child controls; they are only built when the
+  creates no fonts or 36 child controls; they are only built when the
   window is first opened (`EnsureGuiCreated`) and destroyed when closing to the
   tray (`DestroyGui`). While hidden, `Refresh` only updates the tooltip;
   accessible names and title are rebuilt only when language or switches change.
@@ -298,9 +302,8 @@ updates weekly.
 - Multilingual: only French and English are available; `Auto` in English
   (non-French Windows display language) has not been tested on an actual
   English Windows installation (equivalent to `EN` mode). The main window is
-  1076 DIP tall by default (including the Language, Diagnostics, Reset and
-  About cards), with resizing and automatic vertical scrolling on shorter
-  screens.
+  694 DIP tall by default (Main settings page; the Other settings page is
+  472 DIP), with resizing and automatic vertical scrolling on shorter screens.
 - Continuous sync and the back-off timer only work while `KeyBacklightSync.exe`
   is running (notification area); without a resident instance, the CLI saves
   settings and only applies the immediate keyboard level or brightness.

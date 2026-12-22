@@ -55,8 +55,24 @@ Toutes les dates sont au format AAAA-MM-JJ.
   IdeaPad Pro 5 16APH8 (83AR) ; les claviers externes ne sont pas pilotés.
 - ⚠️ **Multilingue** : français et anglais seulement ; le mode `Auto` en
   anglais n'est pas testé sur un Windows d'affichage anglais (équivalent au
-  mode `EN`) ; fenêtre principale 1076 DIP par défaut, redimensionnable et
-  défilante sur les écrans plus bas.
+  mode `EN`) ; fenêtre principale 694 DIP par défaut (page Réglages
+  principaux), redimensionnable et défilante sur les écrans plus bas.
+
+## 2026-12-22 — Version 1.0.5 : interface en deux pages
+
+### Changements
+
+- **Navigation** : deux boutons segmentés en haut de la fenêtre —
+  **Réglages principaux** (page par défaut : suivi écran → clavier, minuteur,
+  clavier manuel, démarrage avec Windows, état) et **Réglages secondaires**
+  (thème, langue, paramètres, diagnostic, réinitialisation, À propos).
+- **Mise en page** : seuls les cartes et contrôles de la page active sont
+  disposés et visibles ; `Layout` masque les contrôles de l’autre page ;
+  peinture et barre de défilement s’adaptent à la page ; hauteur par défaut
+  ramenée à 694 DIP (472 DIP pour la page secondaire).
+- **Tests** : le smoke GUI vérifie la page initiale, le basculement vers la
+  page secondaire (contrôles visibles/masqués) et le retour à la page
+  principale (36 contrôles au total).
 
 ## 2026-12-22 — Version 1.0.4 : reset, diagnostic, mises à jour, archive et modules
 

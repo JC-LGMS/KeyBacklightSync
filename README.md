@@ -20,7 +20,7 @@ sont pas pilotés par `EnergyDrv`).
   d'accentuation Windows, adaptation aux DPI par moniteur, mémorisation de la
   position, réglages par utilisateur dans `HKCU`, aucun droit administrateur.
   La fenêtre est redimensionnable et affiche une barre de défilement verticale
-  quand l'écran est plus bas que sa hauteur par défaut (1076 DIP).
+  quand l'écran est plus bas que sa hauteur par défaut (694 DIP).
 - **Réglage direct de la luminosité de l'écran interne** (− / + par pas de 5 %)
   et **choix manuel du rétroéclairage clavier** (utilisé quand le suivi est
   désactivé).
@@ -58,6 +58,10 @@ sont pas pilotés par `EnergyDrv`).
   commandes `export` / `import` de la CLI). L'import affiche d'abord un aperçu
   (valeur actuelle → nouvelle valeur) et permet de choisir les paramètres à
   importer avant validation.
+- **Interface en deux pages** : la page **Réglages principaux** (suivi écran →
+  clavier, minuteur, clavier manuel, démarrage avec Windows, état) est affichée
+  par défaut ; la page **Réglages secondaires** regroupe thème, langue,
+  paramètres, diagnostic, réinitialisation et À propos.
 - **Numéro de version et page À propos** : version affichée dans le titre de la
   fenêtre, la carte **À propos**, la boîte **À propos de KeyBacklight Sync**
   (boutons **Page du projet** et **Vérifier les mises à jour**, menu tray,
@@ -187,7 +191,7 @@ nouveau`), puis :
   est retentée toutes les 5 s ; l'enregistrement de l'entrée brute souris est
   également retenté s'il échoue.
 - **Création paresseuse de l'interface** : en démarrage `--tray`, la fenêtre
-  cachée ne crée ni polices ni les 34 contrôles enfant ; ils ne sont
+  cachée ne crée ni polices ni les 36 contrôles enfant ; ils ne sont
   construits qu'à la première ouverture de la fenêtre (`EnsureGuiCreated`),
   puis détruits à la fermeture vers le tray (`DestroyGui`). Fenêtre cachée,
   `Refresh` ne met à jour que l’infobulle ; les noms accessibles et le titre ne
@@ -313,9 +317,9 @@ version précise (SHA) et Dependabot propose ses mises à jour chaque semaine.
 - Multilingue : seuls le français et l'anglais sont disponibles ; le mode
   `Auto` en anglais (Windows d'affichage non français) n'a pas été testé sur un
   Windows réellement anglais (équivalent au mode `EN`). La fenêtre principale
-  mesure 1076 DIP de haut par défaut (cartes Langue, Diagnostic, Réinitialiser
-  et À propos incluses), avec redimensionnement et défilement vertical
-  automatique sur les écrans plus bas.
+  mesure 694 DIP de haut par défaut (page Réglages principaux ; la page
+  Réglages secondaires en fait 472), avec redimensionnement et défilement
+  vertical automatique sur les écrans plus bas.
 - Le suivi continu et le minuteur d'extinction ne fonctionnent que si
   `KeyBacklightSync.exe` tourne (zone de notification) ; sans instance résidente,
   la CLI enregistre les réglages et applique seulement le niveau clavier ou la
