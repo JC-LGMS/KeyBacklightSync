@@ -55,8 +55,30 @@ Toutes les dates sont au format AAAA-MM-JJ.
   IdeaPad Pro 5 16APH8 (83AR) ; les claviers externes ne sont pas pilotés.
 - ⚠️ **Multilingue** : français et anglais seulement ; le mode `Auto` en
   anglais n'est pas testé sur un Windows d'affichage anglais (équivalent au
-  mode `EN`) ; fenêtre principale 942 DIP par défaut, redimensionnable et
+  mode `EN`) ; fenêtre principale 1076 DIP par défaut, redimensionnable et
   défilante sur les écrans plus bas.
+
+## 2026-12-22 — Version 1.0.4 : reset, diagnostic, mises à jour, archive et modules
+
+### Ajouts
+
+- **Réinitialisation** : carte **Réinitialiser** dans la fenêtre (confirmation)
+  et commande CLI `reset [--yes|-y]` ; restaure réglages, thème, langue et
+  diagnostic par défaut avec rollback en cas d’échec.
+- **Diagnostic** : carte **Diagnostic** (mode WMI événements/repli 1 s/
+  indisponible, EnergyDrv, dernière erreur WMI/HKCU/hook clavier) et lignes
+  dédiées dans `status` ; code d’erreur persisté dans `LastError`.
+- **Page À propos** : boutons **Page du projet** (ouvre GitHub) et **Vérifier
+  les mises à jour** ; commande CLI `update-check` (WinHTTP, opt-in, aucun
+  appel automatique) avec comparaison sémantique testée par `--selfcheck`.
+- **Archive portable** : le workflow publie `KeyBacklightSync-vX.Y.Z-win64.zip`
+  (exécutables, README FR/EN, licence, sommes SHA-256).
+- **Tests** : smoke GUI étendu au basculement minuteur (écriture HKCU + nom
+  accessible), à `threshold`, `reset --yes` et à la sauvegarde/restauration du
+  registre ; smoke CLI existant conservé.
+- **Modules** : le fichier source unique `src\KeyBacklightSync.cpp` est découpé
+  en `KeyBacklightSync.h`, `Core.cpp`, `Ui.cpp`, `Window.cpp`, `Cli.cpp`,
+  `Main.cpp` et `UpdateCheck.cpp`, compilés ensemble par `build.cmd`.
 
 ## 2026-12-22 — Corrections d'audit final (affichage, transactions, version, CI)
 

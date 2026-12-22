@@ -28,14 +28,14 @@ rc /nologo /I src /fo build\KeyBacklightSync.res src\KeyBacklightSync.rc
 if errorlevel 1 exit /b 1
 
 cl /nologo /O2 /std:c++20 /EHsc /MT /utf-8 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /DNOMINMAX ^
-  src\KeyBacklightSync.cpp src\UpdateCheck.cpp build\KeyBacklightSync.res ^
+  src\Core.cpp src\Ui.cpp src\Window.cpp src\Main.cpp src\UpdateCheck.cpp build\KeyBacklightSync.res ^
   /Fo:build\ /Fe:bin\KeyBacklightSync.exe ^
   /link /SUBSYSTEM:WINDOWS /ENTRY:wWinMainCRTStartup /MANIFEST:EMBED ^
   advapi32.lib user32.lib gdi32.lib gdiplus.lib comctl32.lib comdlg32.lib shell32.lib ole32.lib oleaut32.lib wbemuuid.lib winhttp.lib
 if errorlevel 1 exit /b 1
 
 cl /nologo /O2 /std:c++20 /EHsc /MT /utf-8 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /DNOMINMAX /DKEYBACKLIGHTSYNC_CLI ^
-  src\KeyBacklightSync.cpp src\UpdateCheck.cpp ^
+  src\Core.cpp src\Ui.cpp src\Window.cpp src\Cli.cpp src\Main.cpp src\UpdateCheck.cpp ^
   /Fo:build\ /Fe:bin\KeyBacklightSyncCli.exe ^
   /link /SUBSYSTEM:CONSOLE /ENTRY:wmainCRTStartup /MANIFEST:EMBED ^
   advapi32.lib user32.lib gdi32.lib gdiplus.lib comctl32.lib comdlg32.lib shell32.lib ole32.lib oleaut32.lib wbemuuid.lib winhttp.lib

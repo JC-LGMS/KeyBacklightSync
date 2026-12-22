@@ -20,7 +20,7 @@ by `EnergyDrv`).
   color, per-monitor DPI awareness, position memory, per-user settings in
   `HKCU`, no administrator rights required. The window is resizable and shows
   a vertical scrollbar when the screen is shorter than its default height
-  (942 DIP).
+  (1076 DIP).
 - **Direct internal screen brightness control** (− / + in 5 % steps) and
   **manual keyboard backlight selection** (used when sync is disabled).
 - **Back-off timer**: turns the keyboard off after a configurable delay
@@ -56,9 +56,16 @@ by `EnergyDrv`).
   `export` / `import` commands). Import first shows a preview (current value →
   new value) and lets you choose which settings to import before confirming.
 - **Version number and About page**: version shown in the window title, the
-  **About** card, the **About KeyBacklight Sync** dialog (button, tray menu,
-  `KeyBacklightSyncCli.exe about`), `version`/`--version` and `status` in the
-  CLI.
+  **About** card, the **About KeyBacklight Sync** dialog (**Project page** and
+  **Check for updates** buttons, tray menu, `KeyBacklightSyncCli.exe about`),
+  `version`/`--version` and `status` in the CLI.
+- **Reset**: **Reset…** button (confirmation) and `reset [--yes|-y]` command
+  to restore defaults.
+- **Diagnostics**: **Diagnostics** card and dedicated `status` lines (WMI
+  events/1 s fallback/unavailable, EnergyDrv, last WMI, HKCU write or keyboard
+  hook error).
+- **Opt-in update check**: button in the About page or `update-check` command
+  (GitHub Releases API through WinHTTP, no automatic background call).
 
 ## Usage
 
@@ -113,6 +120,8 @@ cd bin
 .\KeyBacklightSyncCli.exe import C:\path\KeyBacklightSync.ini --only TimerSeconds,ThreshHigh --yes
 .\KeyBacklightSyncCli.exe version                   # version number
 .\KeyBacklightSyncCli.exe about                     # application information
+.\KeyBacklightSyncCli.exe reset --yes               # restore defaults
+.\KeyBacklightSyncCli.exe update-check              # check for updates (opt-in)
 .\KeyBacklightSyncCli.exe selfcheck
 .\KeyBacklightSyncCli.exe help
 ```
@@ -172,7 +181,7 @@ then:
   installation is retried every 5 s; raw mouse input registration is also
   retried if it fails.
 - **Lazy interface creation**: when started with `--tray`, the hidden window
-  creates no fonts or 33 child controls; they are only built when the
+  creates no fonts or 34 child controls; they are only built when the
   window is first opened (`EnsureGuiCreated`) and destroyed when closing to the
   tray (`DestroyGui`). While hidden, `Refresh` only updates the tooltip;
   accessible names and title are rebuilt only when language or switches change.
@@ -253,7 +262,8 @@ On every push to `main` touching `src/` or `build.cmd`, GitHub Actions
 (`.github/workflows/release.yml`) rebuilds both executables, runs
 `KeyBacklightSyncCli.exe selfcheck` and the CLI/GUI tests (`tests\smoke-cli.ps1`,
 `tests\smoke-gui.ps1`) and then automatically publishes a release with the
-binaries and `SHA256SUMS.txt` (patch version incremented from the latest
+binaries, `SHA256SUMS.txt` and the portable archive
+`KeyBacklightSync-vX.Y.Z-win64.zip` (patch version incremented from the latest
 `vX.Y.Z` tag; the version header is committed automatically when needed).
 Documentation-only or workflow-only pushes do not trigger a release. Pull
 requests run the build, self-check and CLI/GUI tests without publishing a
@@ -288,8 +298,9 @@ updates weekly.
 - Multilingual: only French and English are available; `Auto` in English
   (non-French Windows display language) has not been tested on an actual
   English Windows installation (equivalent to `EN` mode). The main window is
-  942 DIP tall by default (including the Language and About cards), with
-  resizing and automatic vertical scrolling on shorter screens.
+  1076 DIP tall by default (including the Language, Diagnostics, Reset and
+  About cards), with resizing and automatic vertical scrolling on shorter
+  screens.
 - Continuous sync and the back-off timer only work while `KeyBacklightSync.exe`
   is running (notification area); without a resident instance, the CLI saves
   settings and only applies the immediate keyboard level or brightness.
@@ -325,7 +336,13 @@ updates weekly.
 
 ```
 build.cmd                  build both executables (icon included in the GUI exe)
-src\KeyBacklightSync.cpp      single source: GUI/tray + CLI (KEYBACKLIGHTSYNC_CLI) + engine, WMI, EnergyDrv
+src\KeyBacklightSync.h        shared types, constants and declarations
+src\Core.cpp                  configuration, import/export, theme, WMI, EnergyDrv, engine
+src\Ui.cpp                    tray, drawing, layout, refresh, controls
+src\Window.cpp                dialogs, commands, window and message loop
+src\Cli.cpp                   command-line interface (KEYBACKLIGHTSYNC_CLI)
+src\Main.cpp                  self-check and entry points
+src\UpdateCheck.cpp           opt-in update check (WinHTTP)
 src\KeyBacklightSyncVersion.h version number (KEYBACKLIGHTSYNC_VERSION)
 src\KeyBacklightSync.rc       icon resource
 src\Resource.h             import dialog control IDs

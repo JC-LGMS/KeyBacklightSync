@@ -20,7 +20,7 @@ sont pas pilotés par `EnergyDrv`).
   d'accentuation Windows, adaptation aux DPI par moniteur, mémorisation de la
   position, réglages par utilisateur dans `HKCU`, aucun droit administrateur.
   La fenêtre est redimensionnable et affiche une barre de défilement verticale
-  quand l'écran est plus bas que sa hauteur par défaut (942 DIP).
+  quand l'écran est plus bas que sa hauteur par défaut (1076 DIP).
 - **Réglage direct de la luminosité de l'écran interne** (− / + par pas de 5 %)
   et **choix manuel du rétroéclairage clavier** (utilisé quand le suivi est
   désactivé).
@@ -60,8 +60,16 @@ sont pas pilotés par `EnergyDrv`).
   importer avant validation.
 - **Numéro de version et page À propos** : version affichée dans le titre de la
   fenêtre, la carte **À propos**, la boîte **À propos de KeyBacklight Sync**
-  (bouton, menu tray, `KeyBacklightSyncCli.exe about`), `version`/`--version`
-  et `status` en CLI.
+  (boutons **Page du projet** et **Vérifier les mises à jour**, menu tray,
+  `KeyBacklightSyncCli.exe about`), `version`/`--version` et `status` en CLI.
+- **Réinitialisation** : bouton **Réinitialiser…** (confirmation) et commande
+  `reset [--yes|-y]` pour rétablir les valeurs par défaut.
+- **Diagnostic** : carte **Diagnostic** et lignes dédiées dans `status` (mode
+  WMI événements/repli 1 s/indisponible, EnergyDrv, dernière erreur WMI,
+  écriture HKCU ou hook clavier).
+- **Vérification opt-in des mises à jour** : bouton dans la page À propos ou
+  commande `update-check` (API GitHub Releases via WinHTTP, aucun appel
+  automatique en arrière-plan).
 
 ## Utilisation
 
@@ -118,6 +126,8 @@ cd bin
 .\KeyBacklightSyncCli.exe import C:\chemin\KeyBacklightSync.ini --only TimerSeconds,ThreshHigh --yes
 .\KeyBacklightSyncCli.exe version                   # numéro de version
 .\KeyBacklightSyncCli.exe about                     # informations sur l'application
+.\KeyBacklightSyncCli.exe reset --yes               # rétablit les valeurs par défaut
+.\KeyBacklightSyncCli.exe update-check              # vérifie les mises à jour (opt-in)
 .\KeyBacklightSyncCli.exe selfcheck
 .\KeyBacklightSyncCli.exe help
 ```
@@ -177,7 +187,7 @@ nouveau`), puis :
   est retentée toutes les 5 s ; l'enregistrement de l'entrée brute souris est
   également retenté s'il échoue.
 - **Création paresseuse de l'interface** : en démarrage `--tray`, la fenêtre
-  cachée ne crée ni polices ni les 33 contrôles enfant ; ils ne sont
+  cachée ne crée ni polices ni les 34 contrôles enfant ; ils ne sont
   construits qu'à la première ouverture de la fenêtre (`EnsureGuiCreated`),
   puis détruits à la fermeture vers le tray (`DestroyGui`). Fenêtre cachée,
   `Refresh` ne met à jour que l’infobulle ; les noms accessibles et le titre ne
@@ -264,8 +274,10 @@ release avant compilation). Fermer l'application avant de recompiler
 (`.github/workflows/release.yml`) recompile les deux exécutables, exécute
 `KeyBacklightSyncCli.exe selfcheck` et les tests CLI/GUI (`tests\smoke-cli.ps1`,
 `tests\smoke-gui.ps1`) puis publie automatiquement une release avec les
-binaires et `SHA256SUMS.txt` (version patch incrémentée à partir du dernier tag
-`vX.Y.Z` ; l’en-tête de version est commité automatiquement si nécessaire). Un
+binaires, `SHA256SUMS.txt` et l’archive portable
+`KeyBacklightSync-vX.Y.Z-win64.zip` (version patch incrémentée à partir du
+dernier tag `vX.Y.Z` ; l’en-tête de version est commité automatiquement si
+nécessaire). Un
 push qui ne modifie que la documentation ou le workflow ne déclenche pas de
 release. Les pull requests exécutent le build, le selfcheck et les tests
 CLI/GUI sans publier de release, avec un jeton en lecture seule. Le workflow
@@ -301,8 +313,9 @@ version précise (SHA) et Dependabot propose ses mises à jour chaque semaine.
 - Multilingue : seuls le français et l'anglais sont disponibles ; le mode
   `Auto` en anglais (Windows d'affichage non français) n'a pas été testé sur un
   Windows réellement anglais (équivalent au mode `EN`). La fenêtre principale
-  mesure 942 DIP de haut par défaut (cartes Langue et À propos incluses), avec
-  redimensionnement et défilement vertical automatique sur les écrans plus bas.
+  mesure 1076 DIP de haut par défaut (cartes Langue, Diagnostic, Réinitialiser
+  et À propos incluses), avec redimensionnement et défilement vertical
+  automatique sur les écrans plus bas.
 - Le suivi continu et le minuteur d'extinction ne fonctionnent que si
   `KeyBacklightSync.exe` tourne (zone de notification) ; sans instance résidente,
   la CLI enregistre les réglages et applique seulement le niveau clavier ou la
@@ -343,7 +356,13 @@ version précise (SHA) et Dependabot propose ses mises à jour chaque semaine.
 
 ```
 build.cmd                  compilation des deux exécutables (icône incluse dans la GUI)
-src\KeyBacklightSync.cpp      source unique : GUI/tray + CLI (KEYBACKLIGHTSYNC_CLI) + moteur, WMI, EnergyDrv
+src\KeyBacklightSync.h        types, constantes et déclarations partagées
+src\Core.cpp                  configuration, import/export, thème, WMI, EnergyDrv, moteur
+src\Ui.cpp                    tray, dessin, disposition, rafraîchissement, contrôles
+src\Window.cpp                dialogues, commandes, fenêtre et boucle de messages
+src\Cli.cpp                   interface en ligne de commande (KEYBACKLIGHTSYNC_CLI)
+src\Main.cpp                  auto-contrôle et points d'entrée
+src\UpdateCheck.cpp           vérification opt-in des mises à jour (WinHTTP)
 src\KeyBacklightSyncVersion.h numéro de version (KEYBACKLIGHTSYNC_VERSION)
 src\KeyBacklightSync.rc       ressource icône
 src\Resource.h             identifiants des contrôles du dialogue d'import

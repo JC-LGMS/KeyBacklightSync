@@ -55,8 +55,31 @@ All dates are in YYYY-MM-DD format.
   IdeaPad Pro 5 16APH8 (83AR); external keyboards are not controlled.
 - ⚠️ **Multilingual**: French and English only; `Auto` mode in
   English is not tested on a Windows with English UI language (equivalent to
-  `EN` mode); main window 942 DIP by default, resizable and
+  `EN` mode); main window 1076 DIP by default, resizable and
   scrollable on shorter screens.
+
+## 2026-12-22 — Version 1.0.4: reset, diagnostics, updates, archive and modules
+
+### Additions
+
+- **Reset**: **Reset** card in the window (confirmation) and CLI command
+  `reset [--yes|-y]`; restores default settings, theme, language and
+  diagnostics with rollback on failure.
+- **Diagnostics**: **Diagnostics** card (WMI events/1 s fallback/unavailable,
+  EnergyDrv, last WMI/HKCU/keyboard hook error) and dedicated `status` lines;
+  error code persisted in `LastError`.
+- **About page**: **Project page** (opens GitHub) and **Check for updates**
+  buttons; CLI command `update-check` (WinHTTP, opt-in, no automatic call)
+  with semantic version comparison tested by `--selfcheck`.
+- **Portable archive**: the workflow publishes
+  `KeyBacklightSync-vX.Y.Z-win64.zip` (executables, FR/EN READMEs, license,
+  SHA-256 checksums).
+- **Tests**: GUI smoke test extended with timer toggle (HKCU write +
+  accessible name), `threshold`, `reset --yes` and registry
+  backup/restore; existing CLI smoke tests kept.
+- **Modules**: the single source file `src\KeyBacklightSync.cpp` is split into
+  `KeyBacklightSync.h`, `Core.cpp`, `Ui.cpp`, `Window.cpp`, `Cli.cpp`,
+  `Main.cpp` and `UpdateCheck.cpp`, built together by `build.cmd`.
 
 ## 2026-12-22 — Final audit fixes (display, transactions, version, CI)
 

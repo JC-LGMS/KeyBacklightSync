@@ -7,6 +7,11 @@ if (-not (Test-Path $exe) -or -not (Test-Path $cli)) {
 }
 $regPath = 'HKCU:\Software\KeyBacklightSync'
 $hadKey = Test-Path $regPath
+$originalNames = @()
+if ($hadKey) {
+    $originalNames = (Get-ItemProperty -Path $regPath).PSObject.Properties.Name |
+        Where-Object { $_ -notlike 'PS*' }
+}
 $regBackup = Join-Path ([IO.Path]::GetTempPath()) ("KeyBacklightSync-reg-" + [guid]::NewGuid().ToString('N') + '.reg')
 if ($hadKey) {
     & reg export 'HKCU\Software\KeyBacklightSync' $regBackup /y | Out-Null
@@ -160,6 +165,13 @@ try {
     }
     if ($hadKey) {
         & reg import $regBackup | Out-Null
+        $currentNames = (Get-ItemProperty -Path $regPath).PSObject.Properties.Name |
+            Where-Object { $_ -notlike 'PS*' }
+        foreach ($name in $currentNames) {
+            if ($originalNames -notcontains $name) {
+                Remove-ItemProperty -Path $regPath -Name $name -ErrorAction SilentlyContinue
+            }
+        }
     } elseif (Test-Path $regPath) {
         Remove-Item $regPath -Recurse -Force -ErrorAction SilentlyContinue
     }
