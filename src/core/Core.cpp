@@ -18,14 +18,18 @@ std::wstring BuildAboutText() {
     std::wstring text = L"KeyBacklight Sync ";
     text += kAppVersion;
     text += T(
-        L"\nRétroéclairage du clavier synchronisé sur la luminosité de l'écran interne.\n\n"
-        L"Application Win32/C++20, réglages dans HKCU, aucun droit administrateur.\n"
-        L"Licence GPL-3.0-or-later — © 2026 Jean-Cyril Poiraud\n"
-        L"https://github.com/JC-LGMS/KeyBacklightSync",
-        L"\nKeyboard backlight synchronized with the internal screen brightness.\n\n"
-        L"Win32/C++20 application, settings in HKCU, no administrator rights required.\n"
-        L"GPL-3.0-or-later license — © 2026 Jean-Cyril Poiraud\n"
-        L"https://github.com/JC-LGMS/KeyBacklightSync");
+        L"\nRétroéclairage du clavier synchronisé sur la luminosité de l'écran interne.\n"
+        L"Licence : GPL-3.0-or-later\n"
+        L"Copyright (C) 2026 Jean-Cyril Poiraud <jclgms@gmail.com>\n"
+        L"Dépôt : https://github.com/JC-LGMS/KeyBacklightSync\n"
+        L"Remerciements : gonwan (ideapad-keyboard-backlight), pilote Linux "
+        L"ideapad-laptop (Rong Zhang), Pillow.",
+        L"\nKeyboard backlight synchronized with the internal screen brightness.\n"
+        L"License: GPL-3.0-or-later\n"
+        L"Copyright (C) 2026 Jean-Cyril Poiraud <jclgms@gmail.com>\n"
+        L"Repository: https://github.com/JC-LGMS/KeyBacklightSync\n"
+        L"Acknowledgements: gonwan (ideapad-keyboard-backlight), Linux "
+        L"ideapad-laptop driver (Rong Zhang), Pillow.");
     return text;
 }
 

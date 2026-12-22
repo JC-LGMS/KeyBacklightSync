@@ -75,11 +75,16 @@ bool ExtractReleaseTag(const std::string& body, std::wstring& version) {
     return ExtractTagImpl(body, version);
 }
 
-bool CheckForUpdate(std::wstring& latestVersion, std::wstring& error) {
+bool CheckForUpdate(const wchar_t* appName, const wchar_t* repo,
+                    std::wstring& latestVersion, std::wstring& error) {
     latestVersion.clear();
     error.clear();
+    if (!appName || !repo) {
+        error = L"invalid arguments";
+        return false;
+    }
     HINTERNET session = WinHttpOpen(
-        L"KeyBacklightSync", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+        appName, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) {
         error = L"network error";
@@ -89,19 +94,21 @@ bool CheckForUpdate(std::wstring& latestVersion, std::wstring& error) {
     HINTERNET connect = WinHttpConnect(session, L"api.github.com",
                                        INTERNET_DEFAULT_HTTPS_PORT, 0);
     HINTERNET request = nullptr;
+    const std::wstring path =
+        std::wstring(L"/repos/JC-LGMS/") + repo + L"/releases/latest";
     if (connect) {
         request = WinHttpOpenRequest(
-            connect, L"GET",
-            L"/repos/JC-LGMS/KeyBacklightSync/releases/latest", nullptr,
+            connect, L"GET", path.c_str(), nullptr,
             WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
             WINHTTP_FLAG_SECURE);
     }
+    const std::wstring headers =
+        std::wstring(L"User-Agent: ") + appName +
+        L"\r\nAccept: application/vnd.github+json\r\n";
     bool ok = false;
     if (request &&
         WinHttpAddRequestHeaders(
-            request,
-            L"User-Agent: KeyBacklightSync\r\nAccept: application/vnd.github+json\r\n",
-            static_cast<DWORD>(-1L),
+            request, headers.c_str(), static_cast<DWORD>(-1L),
             WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE) &&
         WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
                            WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
@@ -163,5 +170,9 @@ bool IsNewerVersion(const std::wstring& candidate,
             return av > bv;
         }
     }
-    return false;
+    // Meme version numerique : une version finale (sans suffixe) est plus
+    // recente qu'une version -dev/-dirty.
+    const bool aSuffix = candidate.find_first_not_of(L"0123456789.") != std::wstring::npos;
+    const bool bSuffix = current.find_first_not_of(L"0123456789.") != std::wstring::npos;
+    return !aSuffix && bSuffix;
 }

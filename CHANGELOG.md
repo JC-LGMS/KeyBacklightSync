@@ -58,7 +58,66 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 694 DIP par défaut (page Réglages
   principaux), redimensionnable et défilante sur les écrans plus bas.
 
-## 2026-12-22 — Version 1.0.6 : corrections d’audit
+## 2026-12-22 - Version 1.0.7 : version par tags, CI sans commit de version, sources rangées
+
+### ⚠️ Erreurs et problèmes
+
+- ⚠️ **Tags locaux absents** : sur un clone sans `git fetch --tags`, la version
+  locale retombe sur `1.0.0-dev-dirty` (ou `X.Y.Z-dev-dirty` si un tag
+  antérieur existe) ; la CI (`fetch-depth: 0`) injecte toujours la version
+  propre du tag. `tests\smoke-cli.ps1` et `tests\smoke-gui.ps1` acceptent le
+  suffixe `-dev`/`-dirty`.
+- ⚠️ **Toolchain locale** : Visual Studio 2019 Build Tools (MSVC 14.29) ne
+  supporte que C++20 ; `/std:c++23` (ou `/std:c++23preview` sur MSVC récent)
+  est sélectionné automatiquement quand `VCToolsVersion` le permet, sinon
+  repli `/std:c++20` (testé sur cette machine).
+- ⚠️ **update-check** : réseau requis, appel uniquement sur action explicite
+  (CLI `update-check` ou bouton dans À propos) ; aucun téléchargement.
+- ⚠️ **Non testé** : build CI réel sur runner GitHub (workflow validé par
+  relecture et simulation locale de `APP_VERSION`) et GUI sur écrans/DPI
+  autres que ceux de cette session.
+
+### Nouveautés
+
+- **Version par tags Git** : `tools\version.ps1` génère
+  `build\Version.generated.h` (`APP_VERSION` en CI ; sinon dernier tag avec
+  suffixe `-dev`/`-dirty`), `src\common\KeyBacklightSyncVersion.h` le consomme ;
+  plus de numéro édité à la main ni de commit automatique de version.
+- **CI réécrite** (`.github\workflows\release.yml`) : push sur `main` touchant
+  `src/**` ou `build.cmd` (et lancement manuel) → calcul du patch suivant,
+  build avec `APP_VERSION`, vérification que `version` correspond au tag, puis
+  tag et release `gh release create --target <sha>` avec binaires,
+  `SHA256SUMS.txt` et archive portable ; pull requests → build + selfcheck +
+  tests CLI/GUI sans release ; actions épinglées SHA, Dependabot inchangé.
+- **C++** : `build.cmd` sélectionne `/std:c++23` ou `/std:c++23preview` selon
+  le compilateur, avec repli `/std:c++20` ; détection VS via `vswhere` et repli
+  VS 2019 Build Tools.
+- **Sources rangées** : `src\common\` (`KeyBacklightSync.h`, `Resource.h`,
+  `UpdateCheck.*`, `KeyBacklightSyncVersion.h`), `src\core\Core.cpp`,
+  `src\gui\Ui.cpp` et `Window.cpp`, `src\cli\Cli.cpp`, `src\main\Main.cpp` ;
+  `UpdateCheck` reçoit le nom d'application et le dépôt en paramètres.
+- **Tests** : selfcheck étendu (comparaison de versions avec suffixe `-dev`,
+  extraction du tag, réponse sans tag et tag invalide) ; tests de fumée CLI/GUI
+  acceptant les versions `-dev`/`-dirty`.
+- **Documentation** : `README.md`/`README.en.md` mis à jour (version/CI/C++/
+  fichiers) ; `AGENTS.md` consolidé (règles communes, sans lien vers
+  `AGENTS.en.md` supprimé) ; `CHANGELOG.md`/`CHANGELOG.en.md` mis à jour.
+- **Panneau À propos harmonisé** : fenêtre modale structurée (titre, version,
+  description, licence GPL-3.0-or-later, copyright, lien vers le dépôt
+  cliquable, remerciements, statut de mise à jour, lien cliquable vers la
+  release si une version plus récente est trouvée, bouton « Vérifier les mises
+  à jour » grisé pendant la vérification, bouton **Fermer** accentué, coins
+  arrondis, icône, Échap/Entrée pour fermer) alignée sur TraySlim et
+  WindowShadowTuner ; la commande `update-check` affiche aussi le lien vers la
+  release ; `BuildAboutText()` (CLI/selfcheck) inclut les remerciements.
+
+### Tests
+
+- `build.cmd` OK (repli C++20) ; `KeyBacklightSyncCli.exe selfcheck` OK ;
+  `tests\smoke-cli.ps1` OK ; `tests\smoke-gui.ps1` OK ; vérification visuelle du
+  panneau À propos (DPI 125 %, thème sombre).
+
+## 2026-12-22 - Version 1.0.6 : corrections d'audit
 
 ### Corrections
 

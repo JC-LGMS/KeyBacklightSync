@@ -60,16 +60,21 @@ by `EnergyDrv`).
   the **Other settings** page groups theme, language, settings,
   diagnostics, reset and About.
 - **Version number and About page**: version shown in the window title, the
-  **About** card, the **About KeyBacklight Sync** dialog (**Project page** and
-  **Check for updates** buttons, tray menu, `KeyBacklightSyncCli.exe about`),
-  `version`/`--version` and `status` in the CLI.
+  **About** card, the modal **About KeyBacklight Sync** panel (name, version,
+  description, GPL-3.0-or-later license, copyright, clickable link to the
+  repository and to the release when a newer version is available, credits,
+  update status, **Check for updates** and **Close** buttons, tray menu,
+  `KeyBacklightSyncCli.exe about`), `version`/`--version` and `status` in the
+  CLI. Same layout and buttons in TraySlim and WindowShadowTuner.
 - **Reset**: **Reset…** button (confirmation) and `reset [--yes|-y]` command
   to restore defaults.
 - **Diagnostics**: **Diagnostics** card (WMI events/1 s fallback/unavailable,
   EnergyDrv, last error) and dedicated `status` lines (WMI availability,
   EnergyDrv, last WMI, HKCU write or keyboard hook error).
 - **Opt-in update check**: button in the About page or `update-check` command
-  (GitHub Releases API through WinHTTP, no automatic background call).
+  (GitHub Releases API through WinHTTP, no automatic background call); when a
+  newer version is found, the CLI prints the release link and the About panel
+  offers that link as clickable text.
 
 ## Usage
 
@@ -254,21 +259,23 @@ build.cmd
 
 Requirements: Visual Studio 2019 Build Tools (MSVC 14.29 x64, `vcvars64.bat`)
 or later (automatically located through `vswhere`), Windows SDK 10.0.19041 or
-later; compiled as C++20 (`/std:c++20`). Outputs in `bin\`: `KeyBacklightSync.exe`
+later; latest C++ standard supported by the compiler (`/std:c++23` or
+`/std:c++23preview` with a recent Visual Studio, `/std:c++20` fallback). Outputs in `bin\`: `KeyBacklightSync.exe`
 (GUI + tray, Windows subsystem) and `KeyBacklightSyncCli.exe` (command line,
 console subsystem). Prebuilt binaries are not tracked in the repository: they
-are published as GitHub Release assets. The version number lives in
-`src\KeyBacklightSyncVersion.h` (rewritten by the workflow with the release tag
-before building). Close the app before rebuilding (the running executable is
-locked).
+are published as GitHub Release assets. The version number comes from Git tags
+`vX.Y.Z`: `tools\version.ps1` generates `build\Version.generated.h` at build
+time (in CI, from the computed version; locally, latest tag with `-dev`/`-dirty`
+suffix when HEAD is not exactly on a tag). No version file is committed. Close
+the app before rebuilding (the running executable is locked).
 
 On every push to `main` touching `src/` or `build.cmd`, GitHub Actions
-(`.github/workflows/release.yml`) rebuilds both executables, runs
+(`.github/workflows/release.yml`) computes the next patch version from the
+latest `vX.Y.Z` tag, rebuilds both executables with that version, runs
 `KeyBacklightSyncCli.exe selfcheck` and the CLI/GUI tests (`tests\smoke-cli.ps1`,
-`tests\smoke-gui.ps1`) and then automatically publishes a release with the
-binaries, `SHA256SUMS.txt` and the portable archive
-`KeyBacklightSync-vX.Y.Z-win64.zip` (patch version incremented from the latest
-`vX.Y.Z` tag; the version header is committed automatically when needed).
+`tests\smoke-gui.ps1`), checks that the binary reports the tag version, then
+automatically publishes a tagged release with the binaries, `SHA256SUMS.txt`
+and the portable archive `KeyBacklightSync-vX.Y.Z-win64.zip`.
 Documentation-only or workflow-only pushes do not trigger a release. Pull
 requests run the build, self-check and CLI/GUI tests without publishing a
 release, with a read-only token. The workflow can also be run manually.
@@ -339,19 +346,20 @@ updates weekly.
 
 ```
 build.cmd                  build both executables (icon included in the GUI exe)
-src\KeyBacklightSync.h        shared types, constants and declarations
-src\Core.cpp                  configuration, import/export, theme, WMI, EnergyDrv, engine
-src\Ui.cpp                    tray, drawing, layout, refresh, controls
-src\Window.cpp                dialogs, commands, window and message loop
-src\Cli.cpp                   command-line interface (KEYBACKLIGHTSYNC_CLI)
-src\Main.cpp                  self-check and entry points
-src\UpdateCheck.cpp           opt-in update check (WinHTTP)
-src\KeyBacklightSyncVersion.h version number (KEYBACKLIGHTSYNC_VERSION)
-src\KeyBacklightSync.rc       icon resource
-src\Resource.h             import dialog control IDs
-src\KeyBacklightSync.ico      multi-size icon (16 to 256 px)
+src\common\KeyBacklightSync.h      shared types, constants and declarations
+src\common\UpdateCheck.cpp/.h      opt-in update check (WinHTTP)
+src\common\KeyBacklightSyncVersion.h version (KEYBACKLIGHTSYNC_VERSION, from Version.generated.h)
+src\common\Resource.h              import dialog control IDs
+src\core\Core.cpp            configuration, import/export, theme, WMI, EnergyDrv, engine
+src\gui\Ui.cpp               tray, drawing, layout, refresh, controls
+src\gui\Window.cpp           dialogs, commands, window and message loop
+src\cli\Cli.cpp              command-line interface (KEYBACKLIGHTSYNC_CLI)
+src\main\Main.cpp            self-check and entry points
+src\KeyBacklightSync.rc      icon resource
+src\KeyBacklightSync.ico     multi-size icon (16 to 256 px)
 assets\appicon.png         1024 px source
 tools\make_icon.py         regenerate appicon.png and the .ico (Pillow)
+tools\version.ps1          generates build\Version.generated.h from Git tags / APP_VERSION
 .github\workflows\release.yml  build, self-check, CLI tests and automatic release
 .github\dependabot.yml     weekly GitHub Actions updates
 tests\smoke-cli.ps1        CLI smoke tests (version, help, dry-run, --only, export)

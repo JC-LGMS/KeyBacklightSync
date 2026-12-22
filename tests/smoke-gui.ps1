@@ -105,7 +105,7 @@ try {
     }
     if (-not $opened) { throw 'window did not open with 36 controls' }
     $title = [GuiSmoke]::Title($hwnd)
-    if ($title -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+ ') {
+    if ($title -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)? ') {
         throw "unexpected title: $title"
     }
     $syncPattern = '^(Suivi écran → clavier|Screen → keyboard sync) \((activé|on)\)$'

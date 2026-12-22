@@ -384,16 +384,18 @@ int CliMain(int argc, wchar_t** argv) {
     if (_wcsicmp(argv[1], L"update-check") == 0) {
         std::wstring latest;
         std::wstring updateError;
-        if (!CheckForUpdate(latest, updateError)) {
+        if (!CheckForUpdate(L"KeyBacklightSync", L"KeyBacklightSync", latest, updateError)) {
             CliError(T(L"Impossible de vérifier les mises à jour : %ls\n",
                        L"Cannot check for updates: %ls\n"),
                      updateError.c_str());
             return 1;
         }
         if (IsNewerVersion(latest, kAppVersion)) {
-            CliPrint(T(L"Nouvelle version disponible : %ls (actuelle : %ls)\n",
-                       L"Update available: %ls (current: %ls)\n"),
-                     latest.c_str(), kAppVersion);
+            CliPrint(T(L"Nouvelle version disponible : %ls (actuelle : %ls)\n"
+                       L"Lien : https://github.com/JC-LGMS/KeyBacklightSync/releases/tag/v%ls\n",
+                       L"Update available: %ls (current: %ls)\n"
+                       L"Link: https://github.com/JC-LGMS/KeyBacklightSync/releases/tag/v%ls\n"),
+                     latest.c_str(), kAppVersion, latest.c_str());
         } else {
             CliPrint(T(L"Dernière version : %ls (à jour)\n",
                        L"Latest version: %ls (up to date)\n"),

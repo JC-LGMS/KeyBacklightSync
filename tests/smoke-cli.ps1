@@ -8,12 +8,12 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ("KeyBacklightSync-smoke-" + [guid]:
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
     $versionText = (& $cli version | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+$') {
+    if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
         throw "version output invalid: $versionText"
     }
 
     $upperVersion = (& $cli VERSION | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $upperVersion -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+$') {
+    if ($LASTEXITCODE -ne 0 -or $upperVersion -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
         throw "uppercase version output invalid: $upperVersion"
     }
 

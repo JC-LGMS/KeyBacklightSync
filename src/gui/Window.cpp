@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Jean-Cyril Poiraud <jclgms@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "KeyBacklightSync.h"
+#include <windowsx.h>
 
 namespace kbs {
 // ---------------------------------------------------------------------------
@@ -440,34 +441,6 @@ void PaintThemedMessage(HWND hwnd, ThemedMessageContext& ctx) {
     EndPaint(hwnd, &ps);
 }
 
-std::wstring FormatUpdateResult(const UpdateCheckJob& job) {
-    if (!job.ok) {
-        return T(L"Impossible de vérifier les mises à jour : ",
-                 L"Cannot check for updates: ") +
-               job.error;
-    }
-    if (IsNewerVersion(job.latest, kAppVersion)) {
-        return std::wstring(T(L"Nouvelle version disponible : ",
-                              L"Update available: ")) +
-               job.latest + T(L" (actuelle : ", L" (current: ") +
-               kAppVersion + L")";
-    }
-    return std::wstring(T(L"Vous utilisez déjà la dernière version (",
-                          L"You are already using the latest version (")) +
-           kAppVersion + L").";
-}
-
-DWORD WINAPI UpdateCheckThread(LPVOID param) {
-    auto* job = static_cast<UpdateCheckJob*>(param);
-    job->ok = CheckForUpdate(job->latest, job->error);
-    const HWND popup = job->popup.load();
-    if (popup) {
-        PostMessageW(popup, kMsgUpdateDone, 0, reinterpret_cast<LPARAM>(job));
-    }
-    job->Release();
-    return 0;
-}
-
 LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                                 LPARAM lParam) {
     auto* ctx = reinterpret_cast<ThemedMessageContext*>(
@@ -492,17 +465,6 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
             return button;
         };
         makeButton(IDOK, L"OK", ctx->okRect);
-        if (ctx->showProjectLink) {
-            makeButton(IDC_OPEN_PROJECT,
-                       T(L"Page du projet", L"Project page"),
-                       ctx->linkRect);
-        }
-        if (ctx->showUpdateCheck) {
-            makeButton(IDC_CHECK_UPDATE,
-                       T(L"Vérifier les mises à jour",
-                         L"Check for updates"),
-                       ctx->updateRect);
-        }
         return 0;
     }
     case WM_ERASEBKGND:
@@ -522,19 +484,6 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
             DrawDialogButton(item->hDC, item->rcItem, L"OK", true, focus);
             return TRUE;
         }
-        if (item->CtlID == IDC_OPEN_PROJECT) {
-            DrawDialogButton(item->hDC, item->rcItem,
-                             T(L"Page du projet", L"Project page"), false,
-                             focus);
-            return TRUE;
-        }
-        if (item->CtlID == IDC_CHECK_UPDATE) {
-            DrawDialogButton(item->hDC, item->rcItem,
-                             T(L"Vérifier les mises à jour",
-                               L"Check for updates"),
-                             false, focus);
-            return TRUE;
-        }
         return FALSE;
     }
     case WM_COMMAND: {
@@ -543,42 +492,6 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         }
         const int id = LOWORD(wParam);
         if (id == IDOK || id == IDCANCEL) {
-            DestroyWindow(hwnd);
-        } else if (id == IDC_OPEN_PROJECT) {
-            ShellExecuteW(nullptr, L"open",
-                          L"https://github.com/JC-LGMS/KeyBacklightSync",
-                          nullptr, nullptr, SW_SHOWNORMAL);
-        } else if (id == IDC_CHECK_UPDATE) {
-            if (!ctx->updateJob) {
-                auto* job = new UpdateCheckJob();
-                job->popup.store(hwnd);
-                ctx->updateJob = job;
-                HANDLE thread = CreateThread(nullptr, 0, UpdateCheckThread,
-                                             job, 0, nullptr);
-                if (!thread) {
-                    ctx->updateJob = nullptr;
-                    job->popup.store(nullptr);
-                    job->Release();
-                    job->Release();
-                    ctx->updateResult =
-                        T(L"Impossible de vérifier les mises à jour : ",
-                          L"Cannot check for updates: ") +
-                        std::wstring(L"thread error");
-                    DestroyWindow(hwnd);
-                } else {
-                    CloseHandle(thread);
-                }
-            }
-        }
-        return 0;
-    }
-    case kMsgUpdateDone: {
-        auto* job = reinterpret_cast<UpdateCheckJob*>(lParam);
-        if (ctx && job && ctx->updateJob == job) {
-            ctx->updateResult = FormatUpdateResult(*job);
-            ctx->updateJob = nullptr;
-            job->popup.store(nullptr);
-            job->Release();
             DestroyWindow(hwnd);
         }
         return 0;
@@ -593,11 +506,6 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         DestroyWindow(hwnd);
         return 0;
     case WM_NCDESTROY:
-        if (ctx && ctx->updateJob) {
-            ctx->updateJob->popup.store(nullptr);
-            ctx->updateJob->Release();
-            ctx->updateJob = nullptr;
-        }
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
         return 0;
     default:
@@ -683,8 +591,7 @@ void RunModalPopup(HWND popup, HWND owner) {
 // Message modal dessiné avec le thème courant (remplace MessageBox pour
 // l'export / l'import).
 void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
-                       const wchar_t* title, bool showProjectLink,
-                       bool showUpdateCheck) {
+                       const wchar_t* title) {
     HINSTANCE inst = reinterpret_cast<HINSTANCE>(
         GetWindowLongPtrW(owner, GWLP_HINSTANCE));
     static bool classRegistered = false;
@@ -719,28 +626,14 @@ void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
         }
     }
     const int buttonW = Px(90);
-    const int actionW = Px(176);
     const int buttonH = Px(30);
-    const int buttonGap = Px(8);
     const int buttonY = margin + textH + Px(16);
     const int clientH = buttonY + buttonH + margin;
     ThemedMessageContext ctx;
     ctx.message = message;
     ctx.error = error;
-    ctx.showProjectLink = showProjectLink;
-    ctx.showUpdateCheck = showUpdateCheck;
     ctx.okRect = {clientW - margin - buttonW, buttonY, clientW - margin,
                   buttonY + buttonH};
-    int actionRight = ctx.okRect.left - buttonGap;
-    if (showProjectLink) {
-        ctx.linkRect = {actionRight - actionW, buttonY, actionRight,
-                        buttonY + buttonH};
-        actionRight = ctx.linkRect.left - buttonGap;
-    }
-    if (showUpdateCheck) {
-        ctx.updateRect = {actionRight - actionW, buttonY, actionRight,
-                          buttonY + buttonH};
-    }
     const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
     const DWORD exStyle = WS_EX_DLGMODALFRAME;
     int x = 0, y = 0, outerW = 0, outerH = 0;
@@ -758,10 +651,6 @@ void ShowThemedMessage(HWND owner, const std::wstring& message, bool error,
         return;
     }
     RunModalPopup(popup, owner);
-    if (!ctx.updateResult.empty()) {
-        ShowThemedMessage(owner, ctx.updateResult, false,
-                          T(L"Mise à jour", L"Update"));
-    }
 }
 
 // Fenêtre modale d'aperçu d'import, dessinée avec le thème courant (sombre ou
@@ -868,6 +757,410 @@ void OnImportClicked() {
                  count, path);
     ReloadFromRegistry();
     ShowThemedMessage(g.window, message, false);
+}
+
+// ---------------------------------------------------------------------------
+// Panneau « À propos »
+// ---------------------------------------------------------------------------
+constexpr wchar_t kAboutClass[] = L"KeyBacklightSyncAbout";
+constexpr UINT kMsgAboutUpdateDone = WM_APP + 8;
+
+HWND g_aboutWindow = nullptr;
+RECT g_aboutLink{};
+RECT g_aboutRelease{};
+RECT g_aboutClose{};
+RECT g_aboutUpdate{};
+std::wstring g_aboutUpdateStatus;
+std::wstring g_aboutReleaseUrl;
+bool g_aboutUpdateBusy = false;
+
+struct AboutUpdateResult {
+    bool ok = false;
+    std::wstring latest;
+    std::wstring error;
+};
+
+DWORD WINAPI AboutUpdateCheckThread(LPVOID param) {
+    auto* result = new AboutUpdateResult();
+    result->ok = CheckForUpdate(L"KeyBacklightSync", L"KeyBacklightSync",
+                                result->latest, result->error);
+    if (!PostMessageW(static_cast<HWND>(param), kMsgAboutUpdateDone, 0,
+                      reinterpret_cast<LPARAM>(result))) {
+        delete result;
+    }
+    return 0;
+}
+
+int DrawAboutWrapped(HDC dc, const std::wstring& text, int x, int y,
+                     int width, HFONT font, COLORREF color) {
+    HGDIOBJ oldFont = SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, color);
+    RECT r = {x, y, x + width, y};
+    DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &r,
+              DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT);
+    const int h = r.bottom - r.top;
+    r = {x, y, x + width, y + h};
+    DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &r,
+              DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+    SelectObject(dc, oldFont);
+    return h;
+}
+
+void DrawAboutLink(HDC dc, const std::wstring& url, int x, int y, RECT& hit) {
+    HGDIOBJ oldFont = SelectObject(dc, g.fontSmall);
+    RECT measure = {0, 0, 0, 0};
+    DrawTextW(dc, url.c_str(), static_cast<int>(url.size()), &measure,
+              DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    SelectObject(dc, oldFont);
+    const int linkW = measure.right - measure.left;
+    hit = {x, y - Px(2), x + linkW, y + Px(20)};
+    RECT r = {x, y, x + linkW, y + Px(20)};
+    DrawLabel(dc, url, r, g.fontSmall, g.theme.accent, DT_LEFT);
+    HPEN pen = CreatePen(PS_SOLID, 1, g.theme.accent);
+    HGDIOBJ oldPen = SelectObject(dc, pen);
+    MoveToEx(dc, x, y + Px(16), nullptr);
+    LineTo(dc, x + linkW, y + Px(16));
+    SelectObject(dc, oldPen);
+    DeleteObject(pen);
+}
+
+void DrawAboutButton(HDC dc, const RECT& rc, const wchar_t* text, bool accent,
+                     bool focus, bool disabled) {
+    Graphics graphics(dc);
+    graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+    graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
+    SolidBrush card(GdiColor(g.theme.card));
+    graphics.FillRectangle(&card, static_cast<INT>(rc.left),
+                           static_cast<INT>(rc.top),
+                           static_cast<INT>(rc.right - rc.left),
+                           static_cast<INT>(rc.bottom - rc.top));
+    if (rc.right <= rc.left || rc.bottom <= rc.top) {
+        return;
+    }
+    GraphicsPath path;
+    AddRoundRect(path, static_cast<REAL>(rc.left) + 0.5f,
+                 static_cast<REAL>(rc.top) + 0.5f,
+                 static_cast<REAL>(rc.right - rc.left - 1),
+                 static_cast<REAL>(rc.bottom - rc.top - 1),
+                 static_cast<REAL>(Px(6)));
+    COLORREF fillColor = accent ? g.theme.accent : g.theme.card;
+    COLORREF textColor = accent ? g.theme.onAccent : g.theme.text;
+    if (disabled) {
+        fillColor = MixColor(fillColor, g.theme.card, 55);
+        textColor = g.theme.muted;
+    }
+    {
+        SolidBrush fill(GdiColor(fillColor));
+        graphics.FillPath(&fill, &path);
+    }
+    if (!accent || disabled) {
+        Pen border(GdiColor(g.theme.border), 1.0f);
+        graphics.DrawPath(&border, &path);
+    }
+    if (focus) {
+        Pen ring(GdiColor(accent ? g.theme.onAccent : g.theme.accent), 1.5f);
+        graphics.DrawPath(&ring, &path);
+    }
+    HGDIOBJ old = SelectObject(dc, g.fontSegment);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, textColor);
+    RECT tr = rc;
+    DrawTextW(dc, text, -1, &tr,
+              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    SelectObject(dc, old);
+}
+
+void PaintAbout(HWND hwnd) {
+    PAINTSTRUCT ps;
+    HDC dc = BeginPaint(hwnd, &ps);
+    RECT client;
+    GetClientRect(hwnd, &client);
+    const int width = client.right;
+    const int height = client.bottom;
+    if (width <= 0 || height <= 0) {
+        EndPaint(hwnd, &ps);
+        return;
+    }
+    HDC mem = CreateCompatibleDC(dc);
+    HBITMAP bitmap = CreateCompatibleBitmap(dc, width, height);
+    HGDIOBJ oldBitmap = SelectObject(mem, bitmap);
+    {
+        Graphics graphics(mem);
+        graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+        graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
+        SolidBrush background(GdiColor(g.theme.bg));
+        graphics.FillRectangle(&background, 0, 0, width, height);
+        DrawCard(graphics, client);
+    }
+    const int pad = Px(18);
+    const int textLeft = pad;
+    const int textWidth = width - 2 * pad;
+    int y = pad;
+    g_aboutLink = {};
+    g_aboutRelease = {};
+
+    HFONT titleFont = MakeFont(Px(22), 700, L"Segoe UI");
+    RECT r = {textLeft, y, width - pad, y + Px(32)};
+    DrawLabel(mem, L"KeyBacklight Sync", r, titleFont, g.theme.text,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    DeleteObject(titleFont);
+    y += Px(32);
+
+    r = {textLeft, y, width - pad, y + Px(20)};
+    DrawLabel(mem, std::wstring(L"Version ") + kAppVersion, r, g.fontSmall,
+              g.theme.muted,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    y += Px(26);
+
+    y += DrawAboutWrapped(
+             mem,
+             T(L"Rétroéclairage du clavier synchronisé sur la luminosité de "
+               L"l'écran interne.",
+               L"Keyboard backlight synchronized with the internal screen "
+               L"brightness."),
+             textLeft, y, textWidth, g.fontSmall, g.theme.text) +
+         Px(12);
+
+    r = {textLeft, y, width - pad, y + Px(20)};
+    DrawLabel(mem, T(L"Licence : GPL-3.0-or-later",
+                     L"License: GPL-3.0-or-later"),
+              r, g.fontSmall, g.theme.text,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    y += Px(20);
+    r = {textLeft, y, width - pad, y + Px(20)};
+    DrawLabel(mem, L"Copyright (C) 2026 Jean-Cyril Poiraud <jclgms@gmail.com>",
+              r, g.fontSmall, g.theme.text,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    y += Px(24);
+
+    DrawAboutLink(mem, kRepoUrl, textLeft, y, g_aboutLink);
+    y += Px(28);
+
+    y += DrawAboutWrapped(
+        mem,
+        T(L"Remerciements : gonwan (ideapad-keyboard-backlight), pilote Linux "
+          L"ideapad-laptop (Rong Zhang), Pillow.",
+          L"Acknowledgements: gonwan (ideapad-keyboard-backlight), Linux "
+          L"ideapad-laptop driver (Rong Zhang), Pillow."),
+        textLeft, y, textWidth, g.fontLabel, g.theme.muted);
+
+    if (!g_aboutUpdateStatus.empty()) {
+        y += Px(14);
+        y += DrawAboutWrapped(mem, g_aboutUpdateStatus, textLeft, y, textWidth,
+                              g.fontSmall, g.theme.text);
+        if (!g_aboutReleaseUrl.empty()) {
+            y += Px(8);
+            DrawAboutLink(mem, g_aboutReleaseUrl, textLeft, y, g_aboutRelease);
+            y += Px(20);
+        }
+    }
+
+    const int closeW = Px(92);
+    const int closeH = Px(30);
+    g_aboutUpdate = {pad, height - pad - closeH, pad + Px(210),
+                     height - pad};
+    DrawAboutButton(mem, g_aboutUpdate,
+                    T(L"Vérifier les mises à jour", L"Check for updates"),
+                    false, false, g_aboutUpdateBusy);
+    g_aboutClose = {width - pad - closeW, height - pad - closeH, width - pad,
+                    height - pad};
+    DrawAboutButton(mem, g_aboutClose, T(L"Fermer", L"Close"), true, false,
+                    false);
+
+    BitBlt(dc, 0, 0, width, height, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBitmap);
+    DeleteObject(bitmap);
+    DeleteDC(mem);
+    EndPaint(hwnd, &ps);
+}
+
+LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wParam,
+                              LPARAM lParam) {
+    switch (msg) {
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT:
+        PaintAbout(hwnd);
+        return 0;
+    case WM_LBUTTONDOWN: {
+        POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        if (PtInRect(&g_aboutClose, pt)) {
+            DestroyWindow(hwnd);
+        } else if (PtInRect(&g_aboutLink, pt)) {
+            ShellExecuteW(nullptr, L"open", kRepoUrl, nullptr, nullptr,
+                          SW_SHOWNORMAL);
+        } else if (!g_aboutReleaseUrl.empty() &&
+                   PtInRect(&g_aboutRelease, pt)) {
+            ShellExecuteW(nullptr, L"open", g_aboutReleaseUrl.c_str(), nullptr,
+                          nullptr, SW_SHOWNORMAL);
+        } else if (!g_aboutUpdateBusy && PtInRect(&g_aboutUpdate, pt)) {
+            g_aboutUpdateBusy = true;
+            g_aboutUpdateStatus =
+                T(L"Vérification en cours…", L"Checking for updates…");
+            g_aboutReleaseUrl.clear();
+            InvalidateRect(hwnd, nullptr, FALSE);
+            HANDLE thread = CreateThread(nullptr, 0, AboutUpdateCheckThread,
+                                         hwnd, 0, nullptr);
+            if (thread) {
+                CloseHandle(thread);
+            } else {
+                g_aboutUpdateBusy = false;
+                g_aboutUpdateStatus =
+                    T(L"Impossible de lancer la vérification.",
+                      L"Unable to start the update check.");
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+        }
+        return 0;
+    }
+    case kMsgAboutUpdateDone: {
+        auto* result = reinterpret_cast<AboutUpdateResult*>(lParam);
+        if (result) {
+            if (!result->ok) {
+                g_aboutUpdateStatus =
+                    std::wstring(T(L"Impossible de vérifier les mises à jour : ",
+                                   L"Cannot check for updates: ")) +
+                    result->error;
+                g_aboutReleaseUrl.clear();
+            } else if (IsNewerVersion(result->latest, kAppVersion)) {
+                g_aboutUpdateStatus =
+                    std::wstring(T(L"Nouvelle version disponible : ",
+                                   L"Update available: ")) +
+                    result->latest + T(L" (actuelle : ", L" (current: ") +
+                    kAppVersion + L")";
+                g_aboutReleaseUrl =
+                    std::wstring(kRepoUrl) + L"/releases/tag/v" +
+                    result->latest;
+            } else {
+                g_aboutUpdateStatus =
+                    std::wstring(T(L"Vous utilisez déjà la dernière version (",
+                                   L"You are already using the latest version (")) +
+                    kAppVersion + L").";
+                g_aboutReleaseUrl.clear();
+            }
+            delete result;
+        }
+        g_aboutUpdateBusy = false;
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+    }
+    case WM_SETCURSOR:
+        if (LOWORD(lParam) == HTCLIENT) {
+            POINT pt;
+            GetCursorPos(&pt);
+            ScreenToClient(hwnd, &pt);
+            if (PtInRect(&g_aboutClose, pt) || PtInRect(&g_aboutLink, pt) ||
+                (!g_aboutReleaseUrl.empty() && PtInRect(&g_aboutRelease, pt)) ||
+                (!g_aboutUpdateBusy && PtInRect(&g_aboutUpdate, pt))) {
+                SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                return TRUE;
+            }
+        }
+        break;
+    case WM_KEYDOWN:
+        if (wParam == VK_ESCAPE || wParam == VK_RETURN) {
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        break;
+    case WM_CLOSE:
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        g_aboutWindow = nullptr;
+        return 0;
+    default:
+        break;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void ShowAbout() {
+    if (g_aboutWindow) {
+        SetForegroundWindow(g_aboutWindow);
+        return;
+    }
+    HINSTANCE inst = reinterpret_cast<HINSTANCE>(
+        GetWindowLongPtrW(g.window, GWLP_HINSTANCE));
+    static bool classRegistered = false;
+    if (!classRegistered) {
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.style = CS_HREDRAW | CS_VREDRAW;
+        wc.lpfnWndProc = AboutWndProc;
+        wc.hInstance = inst;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.hIcon = reinterpret_cast<HICON>(LoadImageW(
+            inst, MAKEINTRESOURCEW(1), IMAGE_ICON, Px(32), Px(32),
+            LR_DEFAULTCOLOR));
+        wc.hIconSm = reinterpret_cast<HICON>(LoadImageW(
+            inst, MAKEINTRESOURCEW(1), IMAGE_ICON, Px(16), Px(16),
+            LR_DEFAULTCOLOR));
+        wc.lpszClassName = kAboutClass;
+        if (!RegisterClassExW(&wc) &&
+            GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+            return;
+        }
+        classRegistered = true;
+    }
+    RECT parent{};
+    GetWindowRect(g.window, &parent);
+    const int w = Px(480);
+    const int h = Px(470);
+    g_aboutUpdateStatus.clear();
+    g_aboutReleaseUrl.clear();
+    g_aboutLink = {};
+    g_aboutRelease = {};
+    g_aboutClose = {};
+    g_aboutUpdate = {};
+    g_aboutUpdateBusy = false;
+    int x = parent.left + ((parent.right - parent.left) - w) / 2;
+    int y = parent.top + ((parent.bottom - parent.top) - h) / 2;
+    RECT work{};
+    if (MonitorWorkArea(MonitorFromWindow(g.window, MONITOR_DEFAULTTONEAREST),
+                        work)) {
+        if (x + w > work.right) {
+            x = work.right - w;
+        }
+        if (y + h > work.bottom) {
+            y = work.bottom - h;
+        }
+        if (x < work.left) {
+            x = work.left;
+        }
+        if (y < work.top) {
+            y = work.top;
+        }
+    }
+    EnableWindow(g.window, FALSE);
+    g_aboutWindow = CreateWindowExW(
+        WS_EX_DLGMODALFRAME, kAboutClass,
+        T(L"À propos de KeyBacklight Sync", L"About KeyBacklight Sync"),
+        WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE, x, y, w, h, g.window,
+        nullptr, inst, nullptr);
+    if (!g_aboutWindow) {
+        EnableWindow(g.window, TRUE);
+        return;
+    }
+    DWORD corner = 2;  // DWMWCP_ROUND
+    SetDwmAttribute(g_aboutWindow, 33, &corner, sizeof(corner));
+    ApplyDarkTitleBar(g_aboutWindow);
+    SetForegroundWindow(g_aboutWindow);
+    SetFocus(g_aboutWindow);
+    MSG msg{};
+    while (g_aboutWindow && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    if (g_aboutWindow) {
+        DestroyWindow(g_aboutWindow);
+    }
+    if (msg.message == WM_QUIT) {
+        PostQuitMessage(static_cast<int>(msg.wParam));
+    }
+    EnableWindow(g.window, TRUE);
+    SetForegroundWindow(g.window);
 }
 
 void OnCommand(int id, int code) {
@@ -996,10 +1289,7 @@ void OnCommand(int id, int code) {
             }
         }
     } else if (id == kIdAbout) {
-        ShowThemedMessage(g.window, BuildAboutText(), false,
-                          T(L"À propos de KeyBacklight Sync",
-                            L"About KeyBacklight Sync"),
-                          true, true);
+        ShowAbout();
     }
     Refresh();
     ScheduleNextTimer();

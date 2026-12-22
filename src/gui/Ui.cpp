@@ -183,10 +183,7 @@ void OnMenuCommand(UINT cmd) {
         return;
     }
     if (cmd == kMenuAbout) {
-        ShowThemedMessage(g.window, BuildAboutText(), false,
-                          T(L"À propos de KeyBacklight Sync",
-                            L"About KeyBacklight Sync"),
-                          true, true);
+        ShowAbout();
         return;
     }
     if (cmd == kMenuExit) {

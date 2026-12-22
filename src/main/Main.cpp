@@ -168,7 +168,9 @@ int RunSelfCheck() {
     SelfCheck(IsNewerVersion(L"1.0.10", L"1.0.9") &&
                   IsNewerVersion(L"1.1.0", L"1.0.9") &&
                   !IsNewerVersion(L"1.0.9", L"1.0.9") &&
-                  !IsNewerVersion(L"1.0.2", L"1.0.3"),
+                  !IsNewerVersion(L"1.0.2", L"1.0.3") &&
+                  IsNewerVersion(L"1.0.0", L"1.0.0-dev") &&
+                  !IsNewerVersion(L"1.0.0-dev", L"1.0.0"),
               T(L"comparaison de versions sémantique",
                 L"semantic version comparison"));
     {

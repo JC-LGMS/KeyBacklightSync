@@ -63,9 +63,13 @@ sont pas pilotés par `EnergyDrv`).
   par défaut ; la page **Réglages secondaires** regroupe thème, langue,
   paramètres, diagnostic, réinitialisation et À propos.
 - **Numéro de version et page À propos** : version affichée dans le titre de la
-  fenêtre, la carte **À propos**, la boîte **À propos de KeyBacklight Sync**
-  (boutons **Page du projet** et **Vérifier les mises à jour**, menu tray,
-  `KeyBacklightSyncCli.exe about`), `version`/`--version` et `status` en CLI.
+  fenêtre, la carte **À propos**, le panneau modal **À propos de KeyBacklight
+  Sync** (nom, version, description, licence GPL-3.0-or-later, copyright, lien
+  cliquable vers le dépôt et vers la release si une version plus récente est
+  disponible, remerciements, statut de mise à jour, boutons **Vérifier les
+  mises à jour** et **Fermer**, menu tray, `KeyBacklightSyncCli.exe about`),
+  `version`/`--version` et `status` en CLI. Même présentation et mêmes boutons
+  dans TraySlim et WindowShadowTuner.
 - **Réinitialisation** : bouton **Réinitialiser…** (confirmation) et commande
   `reset [--yes|-y]` pour rétablir les valeurs par défaut.
 - **Diagnostic** : carte **Diagnostic** (mode WMI événements/repli 1 s/
@@ -74,7 +78,9 @@ sont pas pilotés par `EnergyDrv`).
   clavier).
 - **Vérification opt-in des mises à jour** : bouton dans la page À propos ou
   commande `update-check` (API GitHub Releases via WinHTTP, aucun appel
-  automatique en arrière-plan).
+  automatique en arrière-plan) ; si une version plus récente est trouvée, la
+  CLI affiche le lien vers la release et le panneau À propos propose ce lien
+  cliquable.
 
 ## Utilisation
 
@@ -266,23 +272,25 @@ build.cmd
 
 Prérequis : Visual Studio 2019 Build Tools (MSVC 14.29 x64, `vcvars64.bat`) ou
 version ultérieure (détection automatique par `vswhere`), Windows SDK
-10.0.19041 ou ultérieur ; compilation en C++20 (`/std:c++20`). Sorties dans
+10.0.19041 ou ultérieur ; dernière norme C++ stable du compilateur (`/std:c++23`
+ou `/std:c++23preview` avec un Visual Studio récent, repli `/std:c++20`). Sorties dans
 `bin\` : `KeyBacklightSync.exe` (interface + tray, sous-système Windows) et
 `KeyBacklightSyncCli.exe` (ligne de commande, sous-système console). Les binaires
 précompilés ne sont pas versionnés dans le dépôt : ils sont publiés dans les
-assets des GitHub Releases. Le numéro de version est défini dans
-`src\KeyBacklightSyncVersion.h` (réécrit par le workflow avec le tag de la
-release avant compilation). Fermer l'application avant de recompiler
-(l'exécutable en cours est verrouillé).
+assets des GitHub Releases. Le numéro de version vient des tags Git `vX.Y.Z` :
+`tools\version.ps1` génère `build\Version.generated.h` au build (en CI, depuis
+la version calculée ; en local, dernier tag avec suffixe `-dev`/`-dirty` si
+HEAD n'est pas exactement sur un tag). Aucun fichier de version n'est commité.
+Fermer l'application avant de recompiler (l'exécutable en cours est verrouillé).
 
 À chaque push sur `main` touchant `src/` ou `build.cmd`, GitHub Actions
-(`.github/workflows/release.yml`) recompile les deux exécutables, exécute
+(`.github/workflows/release.yml`) calcule la version patch suivante à partir du
+dernier tag `vX.Y.Z`, recompile les deux exécutables avec cette version, exécute
 `KeyBacklightSyncCli.exe selfcheck` et les tests CLI/GUI (`tests\smoke-cli.ps1`,
-`tests\smoke-gui.ps1`) puis publie automatiquement une release avec les
-binaires, `SHA256SUMS.txt` et l’archive portable
-`KeyBacklightSync-vX.Y.Z-win64.zip` (version patch incrémentée à partir du
-dernier tag `vX.Y.Z` ; l’en-tête de version est commité automatiquement si
-nécessaire). Un
+`tests\smoke-gui.ps1`), vérifie que le binaire annonce bien la version du tag,
+puis publie automatiquement une release taguée avec les binaires,
+`SHA256SUMS.txt` et l’archive portable
+`KeyBacklightSync-vX.Y.Z-win64.zip`. Un
 push qui ne modifie que la documentation ou le workflow ne déclenche pas de
 release. Les pull requests exécutent le build, le selfcheck et les tests
 CLI/GUI sans publier de release, avec un jeton en lecture seule. Le workflow
@@ -361,19 +369,20 @@ version précise (SHA) et Dependabot propose ses mises à jour chaque semaine.
 
 ```
 build.cmd                  compilation des deux exécutables (icône incluse dans la GUI)
-src\KeyBacklightSync.h        types, constantes et déclarations partagées
-src\Core.cpp                  configuration, import/export, thème, WMI, EnergyDrv, moteur
-src\Ui.cpp                    tray, dessin, disposition, rafraîchissement, contrôles
-src\Window.cpp                dialogues, commandes, fenêtre et boucle de messages
-src\Cli.cpp                   interface en ligne de commande (KEYBACKLIGHTSYNC_CLI)
-src\Main.cpp                  auto-contrôle et points d'entrée
-src\UpdateCheck.cpp           vérification opt-in des mises à jour (WinHTTP)
-src\KeyBacklightSyncVersion.h numéro de version (KEYBACKLIGHTSYNC_VERSION)
-src\KeyBacklightSync.rc       ressource icône
-src\Resource.h             identifiants des contrôles du dialogue d'import
-src\KeyBacklightSync.ico      icône multi-tailles (16 à 256 px)
+src\common\KeyBacklightSync.h      types, constantes et déclarations partagées
+src\common\UpdateCheck.cpp/.h      vérification opt-in des mises à jour (WinHTTP)
+src\common\KeyBacklightSyncVersion.h version (KEYBACKLIGHTSYNC_VERSION, depuis Version.generated.h)
+src\common\Resource.h              identifiants des contrôles du dialogue d'import
+src\core\Core.cpp            configuration, import/export, thème, WMI, EnergyDrv, moteur
+src\gui\Ui.cpp               tray, dessin, disposition, rafraîchissement, contrôles
+src\gui\Window.cpp           dialogues, commandes, fenêtre et boucle de messages
+src\cli\Cli.cpp              interface en ligne de commande (KEYBACKLIGHTSYNC_CLI)
+src\main\Main.cpp            auto-contrôle et points d'entrée
+src\KeyBacklightSync.rc      ressource icône
+src\KeyBacklightSync.ico     icône multi-tailles (16 à 256 px)
 assets\appicon.png         source 1024 px
 tools\make_icon.py         régénère appicon.png et le .ico (Pillow)
+tools\version.ps1          génère build\Version.generated.h depuis les tags Git / APP_VERSION
 .github\workflows\release.yml  compilation, selfcheck, tests CLI et release automatique
 .github\dependabot.yml     mises à jour hebdomadaires des GitHub Actions
 tests\smoke-cli.ps1        tests de fumée CLI (version, help, dry-run, --only, export)

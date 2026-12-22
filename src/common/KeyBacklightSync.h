@@ -38,6 +38,8 @@ constexpr wchar_t kRunValue[] = L"KeyBacklightSync";
 constexpr wchar_t kMutexName[] = L"Local\\KeyBacklightSync";
 constexpr wchar_t kWindowClass[] = L"KeyBacklightSyncWindow";
 constexpr wchar_t kAppVersion[] = KEYBACKLIGHTSYNC_VERSION;
+constexpr wchar_t kRepoUrl[] =
+    L"https://github.com/JC-LGMS/KeyBacklightSync";
 
 constexpr wchar_t kPersonalizeKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -744,29 +746,10 @@ struct ImportDialogContext {
     int buttonsH = 0;
 };
 
-struct UpdateCheckJob {
-    std::atomic<int> refs{2};
-    std::atomic<HWND> popup{nullptr};
-    std::wstring latest;
-    std::wstring error;
-    bool ok = false;
-    void Release() {
-        if (refs.fetch_sub(1) == 1) {
-            delete this;
-        }
-    }
-};
-
 struct ThemedMessageContext {
     std::wstring message;
-    std::wstring updateResult;
     bool error = false;
-    bool showProjectLink = false;
-    bool showUpdateCheck = false;
     RECT okRect{};
-    RECT linkRect{};
-    RECT updateRect{};
-    UpdateCheckJob* updateJob = nullptr;
 };
 
 struct App {
@@ -940,7 +923,8 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 AdjustWindowRectExForDpiFn GetAdjustForDpi();
 void ComputePopupPlacement(HWND owner, int clientW, int clientH, DWORD style, DWORD exStyle, int& x, int& y, int& outerW, int& outerH);
 void RunModalPopup(HWND popup, HWND owner);
-void ShowThemedMessage(HWND owner, const std::wstring& message, bool error, const wchar_t* title = nullptr, bool showProjectLink = false, bool showUpdateCheck = false);
+void ShowThemedMessage(HWND owner, const std::wstring& message, bool error, const wchar_t* title = nullptr);
+void ShowAbout();
 bool ShowImportDialog(HWND owner, ImportDialogContext& ctx);
 void OnImportClicked();
 void OnCommand(int id, int code);
