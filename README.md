@@ -69,7 +69,9 @@ sont pas pilotés par `EnergyDrv`).
   disponible, remerciements, statut de mise à jour, boutons **Vérifier les
   mises à jour** et **Fermer**, menu tray, `KeyBacklightSyncCli.exe about`),
   `version`/`--version` et `status` en CLI. Même présentation et mêmes boutons
-  dans TraySlim et WindowShadowTuner.
+  dans TraySlim et WindowShadowTuner. Panneau utilisable au clavier :
+  Tab/Maj+Tab entre les liens et boutons, Entrée/Espace pour activer, Échap
+  pour fermer, anneau de focus visible (focus initial sur **Fermer**).
 - **Réinitialisation** : bouton **Réinitialiser…** (confirmation) et commande
   `reset [--yes|-y]` pour rétablir les valeurs par défaut, y compris le
   démarrage avec Windows et la position mémorisée de la fenêtre.

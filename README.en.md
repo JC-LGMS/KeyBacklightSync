@@ -65,7 +65,9 @@ by `EnergyDrv`).
   repository and to the release when a newer version is available, credits,
   update status, **Check for updates** and **Close** buttons, tray menu,
   `KeyBacklightSyncCli.exe about`), `version`/`--version` and `status` in the
-  CLI. Same layout and buttons in TraySlim and WindowShadowTuner.
+  CLI. Same layout and buttons in TraySlim and WindowShadowTuner. Keyboard-
+  usable panel: Tab/Shift+Tab between links and buttons, Enter/Space to
+  activate, Esc to close, visible focus ring (initial focus on **Close**).
 - **Reset**: **Reset…** button (confirmation) and `reset [--yes|-y]` command
   to restore defaults, including start with Windows and the saved window
   position.

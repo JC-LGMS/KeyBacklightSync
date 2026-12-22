@@ -58,6 +58,23 @@ All dates are in YYYY-MM-DD format.
   `EN` mode); main window 694 DIP by default (Main settings page), resizable
   and scrollable on shorter screens.
 
+## 2026-12-23 - Version 1.0.10: keyboard-usable About panel
+
+### Fixes
+
+- **About panel**: full keyboard navigation — Tab/Shift+Tab between the
+  repository link, the release link (when present), "Check for updates" and
+  "Close", Enter/Space to activate, Esc to close, visible focus ring; initial
+  focus on **Close**, skipping the absent release link and the update button
+  while checking.
+
+### Tests
+
+- `build.cmd` OK; `KeyBacklightSyncCli.exe selfcheck` OK; `tests\smoke-cli.ps1`
+  OK; `tests\smoke-gui.ps1` extended (About panel: Tab does not close, Esc and
+  Enter on **Close** close) OK; visual check of the focus ring (125% DPI, dark
+  theme).
+
 ## 2026-12-22 - Version 1.0.9: audit fixes
 
 ### Fixes

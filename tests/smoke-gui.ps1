@@ -204,6 +204,31 @@ try {
     }
     if (-not $scrolledBack) { throw 'page switch back failed after resize/scroll' }
 
+    # About panel keyboard: Tab does not close, Escape and Enter on Close do.
+    function Open-About {
+        [GuiSmoke]::PostMessageW($hwnd, 0x0111, [IntPtr]133, [IntPtr]::Zero) | Out-Null
+        $openedAbout = Wait-Until {
+            [GuiSmoke]::FindWindowW('KeyBacklightSyncAbout', [NullString]::Value) -ne [IntPtr]::Zero
+        }
+        if (-not $openedAbout) { throw 'About panel did not open' }
+        return [GuiSmoke]::FindWindowW('KeyBacklightSyncAbout', [NullString]::Value)
+    }
+    $about = Open-About
+    [GuiSmoke]::PostMessageW($about, 0x0100, [IntPtr]0x09, [IntPtr]::Zero) | Out-Null
+    Start-Sleep -Milliseconds 150
+    if ([GuiSmoke]::FindWindowW('KeyBacklightSyncAbout', [NullString]::Value) -eq [IntPtr]::Zero) {
+        throw 'Tab closed the About panel'
+    }
+    [GuiSmoke]::PostMessageW($about, 0x0100, [IntPtr]0x1B, [IntPtr]::Zero) | Out-Null
+    if (-not (Wait-Until { [GuiSmoke]::FindWindowW('KeyBacklightSyncAbout', [NullString]::Value) -eq [IntPtr]::Zero })) {
+        throw 'Escape did not close the About panel'
+    }
+    $about = Open-About
+    [GuiSmoke]::PostMessageW($about, 0x0100, [IntPtr]0x0D, [IntPtr]::Zero) | Out-Null
+    if (-not (Wait-Until { [GuiSmoke]::FindWindowW('KeyBacklightSyncAbout', [NullString]::Value) -eq [IntPtr]::Zero })) {
+        throw 'Enter on Close did not close the About panel'
+    }
+
     # Timer toggle writes HKCU and refreshes the accessible name; toggle back.
     $initialTimer = Get-RegDword 'TimerEnabled' 1
     $expectedTimer = 1 - $initialTimer

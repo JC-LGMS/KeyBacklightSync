@@ -58,6 +58,23 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 694 DIP par défaut (page Réglages
   principaux), redimensionnable et défilante sur les écrans plus bas.
 
+## 2026-12-23 - Version 1.0.10 : panneau À propos utilisable au clavier
+
+### Corrections
+
+- **Panneau À propos** : navigation clavier complète — Tab/Maj+Tab entre le
+  lien du dépôt, le lien de release (quand il est présent), « Vérifier les
+  mises à jour » et « Fermer », Entrée/Espace pour activer, Échap pour fermer,
+  anneau de focus visible ; focus initial sur **Fermer**, qui ignore le lien de
+  release absent et le bouton de vérification pendant la vérification.
+
+### Tests
+
+- `build.cmd` OK ; `KeyBacklightSyncCli.exe selfcheck` OK ; `tests\smoke-cli.ps1`
+  OK ; `tests\smoke-gui.ps1` étendu (panneau À propos : Tab ne ferme pas, Échap
+  et Entrée sur **Fermer** ferment) OK ; vérification visuelle de l'anneau de
+  focus (DPI 125 %, thème sombre).
+
 ## 2026-12-22 - Version 1.0.9 : corrections d’audit
 
 ### Corrections
