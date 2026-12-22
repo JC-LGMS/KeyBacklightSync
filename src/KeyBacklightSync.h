@@ -52,6 +52,7 @@ constexpr UINT kMsgBrightnessChanged = WM_APP + 4;
 constexpr UINT kMsgActivity = WM_APP + 5;
 constexpr UINT kMsgReload = WM_APP + 6;
 constexpr UINT kMsgQuit = WM_APP + 7;
+constexpr UINT kMsgUpdateDone = WM_APP + 8;
 constexpr UINT kTrayIconId = 1;
 constexpr UINT_PTR kTimerId = 1;
 
@@ -142,9 +143,6 @@ extern bool g_english;
 inline const wchar_t* T(const wchar_t* fr, const wchar_t* en) {
     return g_english ? en : fr;
 }
-
-void FormatWindowTitle(wchar_t* buffer, size_t count);
-std::wstring BuildAboutText();
 
 struct LevelNameTable {
     bool inlineLower;
@@ -369,6 +367,8 @@ struct LayoutRects {
     RECT cardDiag{};
     RECT cardReset{};
     RECT cardAbout{};
+    int mapRowsTop = 0;
+    int mapRowH = 0;
     RECT control[kIdMax]{};
 };
 
@@ -744,6 +744,19 @@ struct ImportDialogContext {
     int buttonsH = 0;
 };
 
+struct UpdateCheckJob {
+    std::atomic<int> refs{2};
+    std::atomic<HWND> popup{nullptr};
+    std::wstring latest;
+    std::wstring error;
+    bool ok = false;
+    void Release() {
+        if (refs.fetch_sub(1) == 1) {
+            delete this;
+        }
+    }
+};
+
 struct ThemedMessageContext {
     std::wstring message;
     std::wstring updateResult;
@@ -753,6 +766,7 @@ struct ThemedMessageContext {
     RECT okRect{};
     RECT linkRect{};
     RECT updateRect{};
+    UpdateCheckJob* updateJob = nullptr;
 };
 
 struct App {
@@ -791,6 +805,7 @@ struct App {
     ULONGLONG lastWmiSubscribeRetryMs = 0;
     int scrollY = 0;
     int currentPage = 0;
+    bool controlRegionClipped[kIdMax] = {};
 };
 
 extern App g;
@@ -861,6 +876,8 @@ int DesiredLevel();
 void ApplyKbdLevel(bool force);
 void ScheduleNextTimer();
 void ApplyUserChange();
+void ToggleSyncEnabled();
+void ToggleTimerEnabled();
 void EngineTick(ULONGLONG now);
 void UpdateScreenBrightness(int value);
 LRESULT CALLBACK LowLevelKeyboardProc(int code, WPARAM wParam, LPARAM lParam);

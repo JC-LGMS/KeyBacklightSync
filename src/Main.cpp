@@ -171,6 +171,18 @@ int RunSelfCheck() {
                   !IsNewerVersion(L"1.0.2", L"1.0.3"),
               T(L"comparaison de versions sémantique",
                 L"semantic version comparison"));
+    {
+        std::wstring tag;
+        SelfCheck(ExtractReleaseTag("{\"tag_name\":\"v1.2.3\"}", tag) &&
+                      tag == L"1.2.3",
+                  T(L"extraction du tag de release",
+                    L"release tag extraction"));
+        SelfCheck(!ExtractReleaseTag("{\"body\":\"test\"}", tag),
+                  T(L"réponse sans tag refusée",
+                    L"response without tag rejected"));
+        SelfCheck(!ExtractReleaseTag("{\"tag_name\":\"v1.2.x\"}", tag),
+                  T(L"tag invalide refusé", L"invalid tag rejected"));
+    }
 
     const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     int screen = -1;
@@ -240,7 +252,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     HANDLE mutex = CreateMutexW(nullptr, TRUE, kMutexName);
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND existing = nullptr;
-        for (int attempt = 0; attempt < 40 && !existing; ++attempt) {
+        // La première instance peut sonder WMI (timeout 3 s) avant de créer
+        // sa fenêtre : attendre jusqu'à 20 s.
+        for (int attempt = 0; attempt < 400 && !existing; ++attempt) {
             existing = FindWindowW(kWindowClass, nullptr);
             if (!existing) {
                 Sleep(50);

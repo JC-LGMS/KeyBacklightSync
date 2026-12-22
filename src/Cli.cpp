@@ -305,7 +305,18 @@ void CliPrintStatus(CliEnv& env) {
              kbdOk ? L"OK" : T(L"indisponible", L"unavailable"));
     CliPrint(T(L"Dernière erreur : %ls\n", L"Last error: %ls\n"),
              DiagErrorLabel(LoadDiagError()));
-    const Config cfg = LoadConfig();
+    Config cfg;
+    int themeMode = 0;
+    {
+        ConfigLock lock;
+        if (!lock.acquired()) {
+            CliError(T(L"Avertissement : configuration en cours de modification.\n",
+                       L"Warning: configuration is being modified.\n"));
+        }
+        cfg = LoadConfig();
+        themeMode =
+            ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
+    }
     CliPrint(T(L"Suivi écran → clavier : %ls\n",
                L"Screen → keyboard sync: %ls\n"),
              cfg.syncEnabled ? T(L"activé", L"enabled")
@@ -327,8 +338,6 @@ void CliPrintStatus(CliEnv& env) {
     CliPrint(T(L"Clavier (mode manuel) : %ls\n",
                L"Keyboard (manual mode): %ls\n"),
              kLevelNames[cfg.manualLevel]);
-    const int themeMode =
-        ClampInt(static_cast<int>(ReadDword(L"GuiTheme", 0)), 0, 2);
     const wchar_t* themeName =
         themeMode == 1   ? T(L"clair", L"light")
         : themeMode == 2 ? T(L"sombre", L"dark")
@@ -352,11 +361,16 @@ int CliMain(int argc, wchar_t** argv) {
         return 1;
     }
     const std::wstring cmd = argv[1];
-    if (cmd == L"help" || cmd == L"--help" || cmd == L"-h" || cmd == L"/?") {
+    if (_wcsicmp(cmd.c_str(), L"help") == 0 ||
+        _wcsicmp(cmd.c_str(), L"--help") == 0 ||
+        _wcsicmp(cmd.c_str(), L"-h") == 0 ||
+        _wcsicmp(cmd.c_str(), L"/?") == 0) {
         CliPrintUsage(STD_OUTPUT_HANDLE);
         return 0;
     }
-    if (cmd == L"version" || cmd == L"--version" || cmd == L"-v") {
+    if (_wcsicmp(cmd.c_str(), L"version") == 0 ||
+        _wcsicmp(cmd.c_str(), L"--version") == 0 ||
+        _wcsicmp(cmd.c_str(), L"-v") == 0) {
         CliPrint(L"KeyBacklight Sync %ls\n", kAppVersion);
         return 0;
     }
@@ -1030,6 +1044,7 @@ int CliMain(int argc, wchar_t** argv) {
             CliError(L"%ls\n", error.c_str());
             return 1;
         }
+        LoadLanguageFromRegistry();
         const Config cfg = LoadConfig();
         CliWriteConfigAndApply(cfg);
         CliPrint(T(L"%d paramètre(s) importé(s) depuis : %ls\n",

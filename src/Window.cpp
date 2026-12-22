@@ -440,6 +440,34 @@ void PaintThemedMessage(HWND hwnd, ThemedMessageContext& ctx) {
     EndPaint(hwnd, &ps);
 }
 
+std::wstring FormatUpdateResult(const UpdateCheckJob& job) {
+    if (!job.ok) {
+        return T(L"Impossible de vérifier les mises à jour : ",
+                 L"Cannot check for updates: ") +
+               job.error;
+    }
+    if (IsNewerVersion(job.latest, kAppVersion)) {
+        return std::wstring(T(L"Nouvelle version disponible : ",
+                              L"Update available: ")) +
+               job.latest + T(L" (actuelle : ", L" (current: ") +
+               kAppVersion + L")";
+    }
+    return std::wstring(T(L"Vous utilisez déjà la dernière version (",
+                          L"You are already using the latest version (")) +
+           kAppVersion + L").";
+}
+
+DWORD WINAPI UpdateCheckThread(LPVOID param) {
+    auto* job = static_cast<UpdateCheckJob*>(param);
+    job->ok = CheckForUpdate(job->latest, job->error);
+    const HWND popup = job->popup.load();
+    if (popup) {
+        PostMessageW(popup, kMsgUpdateDone, 0, reinterpret_cast<LPARAM>(job));
+    }
+    job->Release();
+    return 0;
+}
+
 LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                                 LPARAM lParam) {
     auto* ctx = reinterpret_cast<ThemedMessageContext*>(
@@ -521,28 +549,36 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                           L"https://github.com/JC-LGMS/KeyBacklightSync",
                           nullptr, nullptr, SW_SHOWNORMAL);
         } else if (id == IDC_CHECK_UPDATE) {
-            HCURSOR oldCursor = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
-            std::wstring latest;
-            std::wstring updateError;
-            const bool ok = CheckForUpdate(latest, updateError);
-            SetCursor(oldCursor);
-            if (!ok) {
-                ctx->updateResult =
-                    T(L"Impossible de vérifier les mises à jour : ",
-                      L"Cannot check for updates: ") +
-                    updateError;
-            } else if (IsNewerVersion(latest, kAppVersion)) {
-                ctx->updateResult =
-                    std::wstring(T(L"Nouvelle version disponible : ",
-                                   L"Update available: ")) +
-                    latest + T(L" (actuelle : ", L" (current: ") +
-                    kAppVersion + L")";
-            } else {
-                ctx->updateResult =
-                    std::wstring(T(L"Vous utilisez déjà la dernière version (",
-                                   L"You are already using the latest version (")) +
-                    kAppVersion + L").";
+            if (!ctx->updateJob) {
+                auto* job = new UpdateCheckJob();
+                job->popup.store(hwnd);
+                ctx->updateJob = job;
+                HANDLE thread = CreateThread(nullptr, 0, UpdateCheckThread,
+                                             job, 0, nullptr);
+                if (!thread) {
+                    ctx->updateJob = nullptr;
+                    job->popup.store(nullptr);
+                    job->Release();
+                    job->Release();
+                    ctx->updateResult =
+                        T(L"Impossible de vérifier les mises à jour : ",
+                          L"Cannot check for updates: ") +
+                        std::wstring(L"thread error");
+                    DestroyWindow(hwnd);
+                } else {
+                    CloseHandle(thread);
+                }
             }
+        }
+        return 0;
+    }
+    case kMsgUpdateDone: {
+        auto* job = reinterpret_cast<UpdateCheckJob*>(lParam);
+        if (ctx && job && ctx->updateJob == job) {
+            ctx->updateResult = FormatUpdateResult(*job);
+            ctx->updateJob = nullptr;
+            job->popup.store(nullptr);
+            job->Release();
             DestroyWindow(hwnd);
         }
         return 0;
@@ -557,6 +593,11 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         DestroyWindow(hwnd);
         return 0;
     case WM_NCDESTROY:
+        if (ctx && ctx->updateJob) {
+            ctx->updateJob->popup.store(nullptr);
+            ctx->updateJob->Release();
+            ctx->updateJob = nullptr;
+        }
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
         return 0;
     default:
@@ -848,19 +889,9 @@ void OnCommand(int id, int code) {
         return;
     }
     if (id == kIdSync) {
-        g.cfg.syncEnabled = !g.cfg.syncEnabled;
-        if (PersistField(L"SyncEnabled", g.cfg.syncEnabled ? 1 : 0)) {
-            ApplyUserChange();
-        }
+        ToggleSyncEnabled();
     } else if (id == kIdTimer) {
-        g.cfg.timerEnabled = !g.cfg.timerEnabled;
-        if (PersistField(L"TimerEnabled", g.cfg.timerEnabled ? 1 : 0)) {
-            g.engine.idleOff = false;
-            UpdateHooks();
-            ApplyUserChange();
-        } else {
-            UpdateHooks();
-        }
+        ToggleTimerEnabled();
     } else if (id == kIdMouseActivity) {
         g.cfg.mouseActivity = !g.cfg.mouseActivity;
         const bool ok = PersistField(L"MouseActivity",
@@ -978,13 +1009,26 @@ void OnCommand(int id, int code) {
 // et l'applique à chaud, sans redémarrer l'instance résidente.
 void ReloadFromRegistry() {
     const Config old = g.cfg;
-    g.cfg = LoadConfig();
-    g.cfg.autostartWanted = RunEntryExists();
-    g_lastError = LoadDiagError();
-    LoadLanguageFromRegistry();
     const int oldTheme = g.themeMode;
-    g.themeMode =
-        ClampInt(static_cast<int>(ReadDword(L"GuiTheme", oldTheme)), 0, 2);
+    Config loaded;
+    DiagError loadedError = DiagError::None;
+    int loadedTheme = oldTheme;
+    {
+        ConfigLock lock;
+        if (!lock.acquired()) {
+            Refresh();
+            return;
+        }
+        loaded = LoadConfig();
+        loaded.autostartWanted = RunEntryExists();
+        loadedError = LoadDiagError();
+        LoadLanguageFromRegistry();
+        loadedTheme =
+            ClampInt(static_cast<int>(ReadDword(L"GuiTheme", oldTheme)), 0, 2);
+    }
+    g.cfg = loaded;
+    g_lastError = loadedError;
+    g.themeMode = loadedTheme;
     UpdateHooks();
     const bool kbdChanged =
         old.syncEnabled != g.cfg.syncEnabled ||
@@ -1027,7 +1071,8 @@ void OnTimer() {
     if (!g_wmi.eventHealthy() &&
         now >= g.lastWmiSubscribeRetryMs + kScreenSubscribeRetryMs) {
         g.lastWmiSubscribeRetryMs = now;
-        g_wmi.Unsubscribe();
+        // Recrée aussi la connexion WMI, pas seulement l'abonnement.
+        g_wmi.Shutdown();
         if (g_wmi.Init()) {
             g_wmi.Subscribe(g.window);
         }
@@ -1064,6 +1109,22 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     }
     switch (msg) {
+    case WM_GETMINMAXINFO: {
+        auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
+        RECT r = {0, 0, Px(400), Px(240)};
+        const DWORD style =
+            static_cast<DWORD>(GetWindowLongW(hwnd, GWL_STYLE));
+        const DWORD exStyle =
+            static_cast<DWORD>(GetWindowLongW(hwnd, GWL_EXSTYLE));
+        if (const auto adjust = GetAdjustForDpi()) {
+            adjust(&r, style, FALSE, exStyle, static_cast<UINT>(g.dpi));
+        } else {
+            AdjustWindowRectEx(&r, style, FALSE, exStyle);
+        }
+        info->ptMinTrackSize.x = r.right - r.left;
+        info->ptMinTrackSize.y = r.bottom - r.top;
+        return 0;
+    }
     case WM_CREATE: {
         g.window = hwnd;
         if (!g.themeReady) {
@@ -1389,7 +1450,5 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 }
-
-// Sélectionne des clés d'import par nom (--only) ou par numéro (interactif).
 
 }  // namespace kbs

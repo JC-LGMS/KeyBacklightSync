@@ -5,6 +5,11 @@ $cli = Join-Path $root 'bin\KeyBacklightSyncCli.exe'
 if (-not (Test-Path $exe) -or -not (Test-Path $cli)) {
     throw 'GUI or CLI executable missing'
 }
+$existing = Get-Process -Name 'KeyBacklightSync' -ErrorAction SilentlyContinue
+if ($existing) {
+    $pids = ($existing | ForEach-Object { $_.Id }) -join ', '
+    throw "KeyBacklightSync is already running (pid $pids); close it before smoke tests"
+}
 $regPath = 'HKCU:\Software\KeyBacklightSync'
 $hadKey = Test-Path $regPath
 $originalNames = @()
@@ -42,6 +47,8 @@ public static class GuiSmoke {
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     public delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
     public static int Children(IntPtr h) {
@@ -81,7 +88,13 @@ try {
         [GuiSmoke]::FindWindowW('KeyBacklightSyncWindow', [NullString]::Value) -ne [IntPtr]::Zero
     }
     if (-not $found) { throw 'main window not found' }
+    if ($proc.HasExited) { throw 'started process exited unexpectedly' }
     $hwnd = [GuiSmoke]::FindWindowW('KeyBacklightSyncWindow', [NullString]::Value)
+    $windowPid = [uint32]0
+    [GuiSmoke]::GetWindowThreadProcessId($hwnd, [ref]$windowPid) | Out-Null
+    if ([int]$windowPid -ne $proc.Id) {
+        throw "window belongs to another process ($windowPid, expected $($proc.Id))"
+    }
     if ([GuiSmoke]::Children($hwnd) -ne 0) {
         throw "expected 0 child controls in tray at startup, got $([GuiSmoke]::Children($hwnd))"
     }
@@ -126,6 +139,29 @@ try {
     }
     if (-not $back) { throw 'page switch back to main settings failed' }
 
+    # Resize to force scrolling, scroll, then switch pages and return.
+    [GuiSmoke]::SetWindowPos($hwnd, [IntPtr]::Zero, 0, 0, 640, 420, 0x0002 -bor 0x0004 -bor 0x0010) | Out-Null
+    Start-Sleep -Milliseconds 200
+    [GuiSmoke]::PostMessageW($hwnd, 0x0115, [IntPtr]1, [IntPtr]::Zero) | Out-Null
+    [GuiSmoke]::PostMessageW($hwnd, 0x0115, [IntPtr]1, [IntPtr]::Zero) | Out-Null
+    Start-Sleep -Milliseconds 100
+    if (-not [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 135)) -or
+        -not [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 136))) {
+        throw 'page buttons hidden after scroll/resize'
+    }
+    [GuiSmoke]::PostMessageW($hwnd, 0x0111, [IntPtr]136, [IntPtr]::Zero) | Out-Null
+    $scrolledSwitch = Wait-Until {
+        [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 133)) -and
+        -not [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 101))
+    }
+    if (-not $scrolledSwitch) { throw 'page switch failed after resize/scroll' }
+    [GuiSmoke]::PostMessageW($hwnd, 0x0111, [IntPtr]135, [IntPtr]::Zero) | Out-Null
+    $scrolledBack = Wait-Until {
+        [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 101)) -and
+        -not [GuiSmoke]::IsWindowVisible([GuiSmoke]::GetDlgItem($hwnd, 133))
+    }
+    if (-not $scrolledBack) { throw 'page switch back failed after resize/scroll' }
+
     # Timer toggle writes HKCU and refreshes the accessible name; toggle back.
     $initialTimer = Get-RegDword 'TimerEnabled' 1
     $expectedTimer = 1 - $initialTimer
@@ -161,6 +197,26 @@ try {
         (Get-RegDword 'GuiTheme' 0) -eq 0
     }
     if (-not $defaults) { throw 'reset did not restore default settings' }
+
+    # Real CLI import writes HKCU and switches the CLI output language.
+    $importFile = Join-Path ([IO.Path]::GetTempPath()) ("KeyBacklightSync-import-" + [guid]::NewGuid().ToString('N') + '.ini')
+    try {
+        @('[KeyBacklightSync]', 'TimerSeconds=45', 'Language=2') |
+            Set-Content -Path $importFile -Encoding ASCII
+        $importOutput = (& $cli import $importFile --only TimerSeconds,Language --yes | Out-String)
+        if ($LASTEXITCODE -ne 0) { throw 'CLI import failed' }
+        if ((Get-RegDword 'TimerSeconds' 30) -ne 45) {
+            throw 'CLI import did not write TimerSeconds'
+        }
+        if ((Get-RegDword 'Language' 0) -ne 2) {
+            throw 'CLI import did not write Language'
+        }
+        if ($importOutput -notmatch 'setting\(s\) imported') {
+            throw "CLI import output did not use the imported language: $importOutput"
+        }
+    } finally {
+        Remove-Item $importFile -Force -ErrorAction SilentlyContinue
+    }
 
     [GuiSmoke]::PostMessageW($hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     $hidden = Wait-Until {

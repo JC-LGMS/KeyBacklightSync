@@ -65,9 +65,9 @@ by `EnergyDrv`).
   `version`/`--version` and `status` in the CLI.
 - **Reset**: **Reset…** button (confirmation) and `reset [--yes|-y]` command
   to restore defaults.
-- **Diagnostics**: **Diagnostics** card and dedicated `status` lines (WMI
-  events/1 s fallback/unavailable, EnergyDrv, last WMI, HKCU write or keyboard
-  hook error).
+- **Diagnostics**: **Diagnostics** card (WMI events/1 s fallback/unavailable,
+  EnergyDrv, last error) and dedicated `status` lines (WMI availability,
+  EnergyDrv, last WMI, HKCU write or keyboard hook error).
 - **Opt-in update check**: button in the About page or `update-check` command
   (GitHub Releases API through WinHTTP, no automatic background call).
 
@@ -354,8 +354,8 @@ assets\appicon.png         1024 px source
 tools\make_icon.py         regenerate appicon.png and the .ico (Pillow)
 .github\workflows\release.yml  build, self-check, CLI tests and automatic release
 .github\dependabot.yml     weekly GitHub Actions updates
-tests\smoke-cli.ps1        CLI smoke tests (dry-run, --only, export)
-tests\smoke-gui.ps1        GUI smoke tests (tray, open, close, reopen)
+tests\smoke-cli.ps1        CLI smoke tests (version, help, dry-run, --only, export)
+tests\smoke-gui.ps1        GUI smoke tests (tray, pages, resize/scroll, import, reset, close, reopen)
 README.md                  documentation in French (default)
 README.en.md               documentation in English
 LICENSE                    GPL-3.0

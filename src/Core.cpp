@@ -1119,6 +1119,24 @@ void ApplyUserChange() {
     ScheduleNextTimer();
 }
 
+void ToggleSyncEnabled() {
+    g.cfg.syncEnabled = !g.cfg.syncEnabled;
+    if (PersistField(L"SyncEnabled", g.cfg.syncEnabled ? 1 : 0)) {
+        ApplyUserChange();
+    }
+}
+
+void ToggleTimerEnabled() {
+    g.cfg.timerEnabled = !g.cfg.timerEnabled;
+    if (PersistField(L"TimerEnabled", g.cfg.timerEnabled ? 1 : 0)) {
+        g.engine.idleOff = false;
+        UpdateHooks();
+        ApplyUserChange();
+    } else {
+        UpdateHooks();
+    }
+}
+
 void EngineTick(ULONGLONG now) {
     if (!g.engine.kbdAvailable || !g.engine.lidKnown || !g.engine.lidOpen) {
         return;

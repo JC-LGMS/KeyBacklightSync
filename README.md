@@ -68,9 +68,10 @@ sont pas pilotés par `EnergyDrv`).
   `KeyBacklightSyncCli.exe about`), `version`/`--version` et `status` en CLI.
 - **Réinitialisation** : bouton **Réinitialiser…** (confirmation) et commande
   `reset [--yes|-y]` pour rétablir les valeurs par défaut.
-- **Diagnostic** : carte **Diagnostic** et lignes dédiées dans `status` (mode
-  WMI événements/repli 1 s/indisponible, EnergyDrv, dernière erreur WMI,
-  écriture HKCU ou hook clavier).
+- **Diagnostic** : carte **Diagnostic** (mode WMI événements/repli 1 s/
+  indisponible, EnergyDrv, dernière erreur) et lignes dédiées dans `status`
+  (disponibilité WMI, EnergyDrv, dernière erreur WMI, écriture HKCU ou hook
+  clavier).
 - **Vérification opt-in des mises à jour** : bouton dans la page À propos ou
   commande `update-check` (API GitHub Releases via WinHTTP, aucun appel
   automatique en arrière-plan).
@@ -375,8 +376,8 @@ assets\appicon.png         source 1024 px
 tools\make_icon.py         régénère appicon.png et le .ico (Pillow)
 .github\workflows\release.yml  compilation, selfcheck, tests CLI et release automatique
 .github\dependabot.yml     mises à jour hebdomadaires des GitHub Actions
-tests\smoke-cli.ps1        tests de fumée CLI (dry-run, --only, export)
-tests\smoke-gui.ps1        tests de fumée GUI (tray, ouverture, fermeture, réouverture)
+tests\smoke-cli.ps1        tests de fumée CLI (version, help, dry-run, --only, export)
+tests\smoke-gui.ps1        tests de fumée GUI (tray, pages, redimensionnement/défilement, import, reset, fermeture, réouverture)
 README.md                  documentation en français (par défaut)
 README.en.md               documentation en anglais
 LICENSE                    GPL-3.0

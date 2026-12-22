@@ -58,6 +58,34 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 694 DIP par défaut (page Réglages
   principaux), redimensionnable et défilante sur les écrans plus bas.
 
+## 2026-12-22 — Version 1.0.6 : corrections d’audit
+
+### Corrections
+
+- **Défilement** : le contenu qui défile est masqué sous la barre de pages et
+  les contrôles sont découpés à la zone située sous cette barre ; plus de
+  cartes ni de boutons qui remontent derrière les onglets sur un petit écran.
+- **Démarrage** : la deuxième instance attend jusqu’à 20 s la fenêtre de la
+  première (sondage WMI lent au démarrage) au lieu de 2 s.
+- **WMI** : le nouvel essai d’abonnement recrée aussi la connexion WMI
+  (`Shutdown` puis `Init`) au lieu de réutiliser un proxy éventuellement mort.
+- **Configuration** : lectures multi-clés de `ReloadFromRegistry` et `status`
+  protégées par `ConfigLock`.
+- **Mises à jour** : vérification WinHTTP déplacée dans un thread court ; la
+  fenêtre reste réactive et le résultat est posté à la boîte modale.
+- **Fenêtre** : taille minimale de 400 × 240 DIP pour garder les contrôles
+  utilisables.
+- **CLI** : `help`/`version` insensibles à la casse ; l’import recharge la
+  langue avant d’afficher son message final.
+- **Nettoyage** : noms de contrôles centralisés, bascules sync/minuteur
+  partagées entre fenêtre et tray, métriques de lignes partagées entre
+  disposition et peinture, déclarations en double et commentaires périmés
+  supprimés.
+- **Tests** : smoke GUI protégé contre une instance déjà ouverte (PID vérifié),
+  redimensionnement + défilement + changement de page, import CLI réel avec
+  contrôle de langue ; smoke CLI : `VERSION`/`HELP` en majuscules ; `selfcheck`
+  vérifie l’extraction du tag de release.
+
 ## 2026-12-22 — Version 1.0.5 : interface en deux pages
 
 ### Changements

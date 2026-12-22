@@ -12,6 +12,16 @@ try {
         throw "version output invalid: $versionText"
     }
 
+    $upperVersion = (& $cli VERSION | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $upperVersion -notmatch '^KeyBacklight Sync \d+\.\d+\.\d+$') {
+        throw "uppercase version output invalid: $upperVersion"
+    }
+
+    $helpText = (& $cli HELP | Out-String)
+    if ($LASTEXITCODE -ne 0 -or $helpText -notmatch 'Commands:|Commandes') {
+        throw "uppercase help output invalid"
+    }
+
     $aboutText = (& $cli about | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $aboutText -notmatch 'KeyBacklight Sync \d+\.\d+\.\d+') {
         throw "about output invalid"

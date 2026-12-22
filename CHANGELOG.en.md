@@ -58,6 +58,31 @@ All dates are in YYYY-MM-DD format.
   `EN` mode); main window 694 DIP by default (Main settings page), resizable
   and scrollable on shorter screens.
 
+## 2026-12-22 — Version 1.0.6: audit fixes
+
+### Fixes
+
+- **Scrolling**: scrolled content is masked under the page bar and controls are
+  clipped to the area below it; no more cards or buttons rising behind the tabs
+  on short screens.
+- **Startup**: the second instance waits up to 20 s for the first window
+  (slow WMI probe at startup) instead of 2 s.
+- **WMI**: subscription retry also recreates the WMI connection (`Shutdown`
+  then `Init`) instead of reusing a possibly dead proxy.
+- **Configuration**: multi-key reads in `ReloadFromRegistry` and `status` are
+  protected by `ConfigLock`.
+- **Updates**: WinHTTP check moved to a short worker thread; the window stays
+  responsive and the result is posted to the modal box.
+- **Window**: minimum size of 400 × 240 DIP to keep controls usable.
+- **CLI**: case-insensitive `help`/`version`; import reloads language before
+  printing its final message.
+- **Cleanup**: shared control-name table, shared sync/timer toggles between
+  window and tray, shared row metrics between layout and paint, duplicate
+  declarations and stale comments removed.
+- **Tests**: GUI smoke guard against an already running instance (PID check),
+  resize + scroll + page switch, real CLI import with language check; CLI
+  smoke: uppercase `VERSION`/`HELP`; `selfcheck` checks release tag extraction.
+
 ## 2026-12-22 — Version 1.0.5: two-page interface
 
 ### Changes

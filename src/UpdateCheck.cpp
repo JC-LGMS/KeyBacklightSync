@@ -30,7 +30,7 @@ std::vector<int> ParseVersion(const std::wstring& version) {
     return parts;
 }
 
-bool ExtractTag(const std::string& body, std::wstring& version) {
+bool ExtractTagImpl(const std::string& body, std::wstring& version) {
     const std::string marker = "\"tag_name\"";
     const size_t markerPos = body.find(marker);
     if (markerPos == std::string::npos) {
@@ -70,6 +70,10 @@ bool ExtractTag(const std::string& body, std::wstring& version) {
 }
 
 }  // namespace
+
+bool ExtractReleaseTag(const std::string& body, std::wstring& version) {
+    return ExtractTagImpl(body, version);
+}
 
 bool CheckForUpdate(std::wstring& latestVersion, std::wstring& error) {
     latestVersion.clear();
@@ -126,7 +130,7 @@ bool CheckForUpdate(std::wstring& latestVersion, std::wstring& error) {
                 chunk.resize(read);
                 body += chunk;
             }
-            if (ExtractTag(body, latestVersion)) {
+            if (ExtractReleaseTag(body, latestVersion)) {
                 ok = true;
             } else {
                 error = L"invalid response";
