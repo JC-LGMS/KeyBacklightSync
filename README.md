@@ -189,7 +189,8 @@ nouveau`), puis :
   (`RIDEV_INPUTSINK`, messages `WM_INPUT`, sans hook souris global ; uniquement
   si le minuteur et `MouseActivity` sont actifs). Un timer unique à échéance
   dynamique (`SetTimer` reprogrammé) ne réveille le thread que pour la fin du
-  délai d'inactivité, le contrôle de secours du thème (60 s) ou la
+  délai d'inactivité, le contrôle de secours du thème (60 s, seulement quand la
+  fenêtre a été créée ; en tray, le thème est relu à la réouverture) ou la
   resynchronisation WMI (5 min) — aucun tick périodique. Toute action dans
   l'interface ou le menu tray remet aussi le compteur à zéro et rallume le
   clavier. Si le hook clavier ne peut pas être installé, l'extinction

@@ -58,6 +58,20 @@ All dates are in YYYY-MM-DD format.
   `EN` mode); main window 694 DIP by default (Main settings page), resizable
   and scrollable on shorter screens.
 
+## 2026-12-22 - Version 1.0.8: no theme refresh in tray
+
+### Fixes
+
+- **Theme**: the 60 s fallback check (`RefreshTheme`) is skipped while the
+  interface is not created (application in tray); the system theme and accent
+  are re-read once when the window is reopened (`EnsureGuiCreated`).
+  `WM_SETTINGCHANGE` remains active.
+
+### Tests
+
+- `build.cmd` OK; `KeyBacklightSyncCli.exe selfcheck` OK;
+  `tests\smoke-cli.ps1` OK; `tests\smoke-gui.ps1` OK.
+
 ## 2026-12-22 - Version 1.0.7: tag-based version, CI without version commits, tidied sources
 
 ### ⚠️ Errors and issues

@@ -1386,6 +1386,10 @@ void EnsureGuiCreated() {
         return;
     }
     g.guiCreated = true;
+    // Le thème n'est pas surveillé en tray : le relire à la création de
+    // l'interface pour prendre en compte un changement survenu entre-temps.
+    ComputeTheme();
+    g.lastThemeCheckMs = GetTickCount64();
     CreateAppFonts();
     CreateControls(g.window);
     ApplyDarkTitleBar(g.window);

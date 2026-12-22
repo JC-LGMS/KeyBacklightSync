@@ -1367,7 +1367,9 @@ void OnTimer() {
             g_wmi.Subscribe(g.window);
         }
     }
-    if (now >= g.lastThemeCheckMs + kThemeCheckMs) {
+    // En tray (interface non créée), le thème est recalculé à la réouverture
+    // de la fenêtre (EnsureGuiCreated) au lieu d'être relu toutes les 60 s.
+    if (g.guiCreated && now >= g.lastThemeCheckMs + kThemeCheckMs) {
         g.lastThemeCheckMs = now;
         RefreshTheme();
     }

@@ -58,6 +58,20 @@ Toutes les dates sont au format AAAA-MM-JJ.
   mode `EN`) ; fenêtre principale 694 DIP par défaut (page Réglages
   principaux), redimensionnable et défilante sur les écrans plus bas.
 
+## 2026-12-22 - Version 1.0.8 : thème non relu en tray
+
+### Corrections
+
+- **Thème** : le contrôle de secours toutes les 60 s (`RefreshTheme`) est
+  ignoré tant que l'interface n'est pas créée (application en tray) ; le thème
+  système et l'accent sont relus une fois à la réouverture de la fenêtre
+  (`EnsureGuiCreated`). `WM_SETTINGCHANGE` reste actif.
+
+### Tests
+
+- `build.cmd` OK ; `KeyBacklightSyncCli.exe selfcheck` OK ;
+  `tests\smoke-cli.ps1` OK ; `tests\smoke-gui.ps1` OK.
+
 ## 2026-12-22 - Version 1.0.7 : version par tags, CI sans commit de version, sources rangées
 
 ### ⚠️ Erreurs et problèmes

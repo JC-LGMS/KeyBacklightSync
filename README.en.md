@@ -182,8 +182,10 @@ then:
   `WM_INPUT` messages, without a global mouse hook; only when the timer and
   `MouseActivity` are enabled). A single dynamic timer (`SetTimer`
   reprogrammed on each change) only wakes the thread for the inactivity
-  deadline, the theme fallback check (60 s) or the WMI resync (5 min) — no
-  periodic tick. Any action in the interface or tray menu also resets the
+  deadline, the theme fallback check (60 s, only when the window has been
+  created; in tray, the theme is re-read when the window is reopened) or the
+  WMI resync (5 min) — no periodic tick. Any action in the interface or tray
+  menu also resets the
   counter and turns the keyboard back on. If the keyboard hook cannot be
   installed, automatic back-off by the timer is suspended (so the keyboard is
   not left off with no way to turn it back on), the interface reports it, and
